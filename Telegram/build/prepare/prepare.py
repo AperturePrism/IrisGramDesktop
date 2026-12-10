@@ -1800,7 +1800,7 @@ stage('tg_owt', """
     cd tg_owt
     git checkout 3c0cd50d09e268004a9b83702692760da415e3e4
     git submodule update --init --recursive
-    git apply "$PREPARE_DIR/../patches/tg_owt/absl-nonnull-scoped-refptr.patch"
+    git apply --check "$PREPARE_DIR/../patches/tg_owt/absl-nonnull-scoped-refptr.patch" && git apply "$PREPARE_DIR/../patches/tg_owt/absl-nonnull-scoped-refptr.patch" || true
 depends:cache_keys/opus
 win:
     SET MOZJPEG_PATH=$LIBS_DIR/mozjpeg
