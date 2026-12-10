@@ -28,11 +28,6 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 #include "styles/style_chat.h"
 
-void GroupedMedia::appendPart(
-		not_null<Data::Media*> media,
-		int groupIndex) {
-	const auto mode = DetectMode(media);
-
 namespace HistoryView {
 namespace {
 

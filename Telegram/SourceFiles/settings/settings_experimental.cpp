@@ -362,9 +362,6 @@ OptionRow AddOption(
 		button->toggleOn(toggles->events_starting_with(option.value()));
 	}
 
-		option.relevant()
-	)->toggleOn(toggles->events_starting_with(option.value()));
-
 	if (registerHighlight) {
 		registerHighlight(u"experimental/"_q + option.id(), button);
 	}
