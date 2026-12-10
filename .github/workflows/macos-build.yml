@@ -42,9 +42,11 @@ concurrency:
 jobs:
   macos:
     name: MacOS
-    runs-on: macos-latest
-    # Larger runners build much faster. Swap to depot-macos-latest or a
-    # self-hosted runner if the standard one runs out of disk or time.
+    # GitHub's hosted macOS pool is capacity constrained, so jobs often sit
+    # queued for a long time or fail to be acquired. macos-15 is the Intel
+    # image with a separate (usually larger) runner pool.
+    # Swap to depot-macos-latest for the fastest builds.
+    runs-on: macos-15
 
     strategy:
       matrix:
