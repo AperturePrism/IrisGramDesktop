@@ -1,5 +1,9 @@
 # IrisGram
 
+<p align="center">
+  <img src=".github/IrisGram.png" width="180" alt="IrisGram">
+</p>
+
 **IrisGram** is AperturePrism's Telegram desktop client — a fork of [AyuGram](https://github.com/AyuGram/AyuGramDesktop) rebased onto upstream Telegram Desktop **v7.5.2**.
 
 We keep AyuGram's feature set (ghost mode, anti-recall, message history, filters, translator, streamer mode, and more) while staying current with official Telegram Desktop so that upstream security fixes and platform changes land with a manageable merge.
@@ -94,8 +98,13 @@ To pull compile errors out of a run:
 ## Known limitations
 
 - **Auto-update is disabled.** The upstream update URLs still point at AyuGram's servers (`update.ayugram.one`, `t.me/AyuGramReleases`). Do not enable it until IrisGram has its own update infrastructure.
-- **Icons are still AyuGram's.** A new icon set is needed.
 - **Naming inside the code is unchanged.** The `ayu/` directory, `ayu_*` symbols and `ayu_*` language keys keep their original names to keep upstream merges small. Only user-visible strings say IrisGram.
+
+Regenerate the icon set after a logo change:
+
+```bash
+./scripts/make-icons.sh path/to/logo.png
+```
 
 ## Credits
 

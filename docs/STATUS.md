@@ -14,6 +14,7 @@ AperturePrism 团队的 Telegram 桌面客户端，基于 AyuGram，已同步官
 | 源码冲突 | ✅ 91 个全部解决，0 个剩余 |
 | 子模块 | ✅ 39 个已初始化；`lib_ui` / `codegen` 已推送到团队 GitHub |
 | 品牌改名 | ✅ 应用名、bundle id、打包元数据、界面文案 |
+| 图标 | ✅ 全部图标资源已用 IrisGram logo 重新生成 |
 | GitHub / CI | ✅ 三个仓库已建，macOS CI 已跑起来 |
 | 编译验证 | 🔄 CI 首次构建中（依赖库编译阶段） |
 | 功能回归 | ⏳ 进行中 |
@@ -116,11 +117,7 @@ CI 会在每次推送到 `sync/**` 时构建。第一次成功跑通后暴露的
 - 设置页（`ayu/ui/settings/`）
 - macOS 菜单与 tray
 
-### 3. 资源与图标
-
-`AppIcon-*.icon` 系列仍沿用 AyuGram 图标，需要设计团队提供新图标。
-
-### 4. 官方基础设施（有意保留）
+### 3. 官方基础设施（有意保留）
 
 这些仍指向 AyuGram 的服务器：
 

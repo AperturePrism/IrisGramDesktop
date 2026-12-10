@@ -12,6 +12,7 @@ This document tracks the state of the upstream sync, the rebrand, and the CI set
 | Source conflicts | ✅ 91 resolved, 0 remaining |
 | Submodules | ✅ 39 initialized; `lib_ui` / `codegen` forks hosted on GitHub |
 | Rebrand | ✅ app name, bundle id, packaging metadata, UI strings |
+| Icons | ✅ every icon asset regenerated from the IrisGram logo |
 | GitHub / CI | ✅ three repositories created, macOS CI running |
 | Compile verification | 🔄 CI building (dependency stage) |
 | Feature regression testing | ⏳ in progress |
@@ -120,11 +121,7 @@ After merging 3365 upstream commits, these AyuGram features need testing on a re
 - Settings pages (`ayu/ui/settings/`)
 - macOS menus and tray
 
-### 3. Icons and resources
-
-The `AppIcon-*.icon` set is still AyuGram's. A new icon set is needed.
-
-### 4. Upstream infrastructure (intentionally untouched)
+### 3. Upstream infrastructure (intentionally untouched)
 
 These still point at AyuGram's servers:
 

@@ -1,5 +1,9 @@
 # IrisGram
 
+<p align="center">
+  <img src=".github/IrisGram.png" width="180" alt="IrisGram">
+</p>
+
 **IrisGram** 是 AperturePrism 团队的 Telegram 桌面客户端 —— 基于 [AyuGram](https://github.com/AyuGram/AyuGramDesktop)，重新对齐到官方 Telegram Desktop **v7.5.2**。
 
 我们保留 AyuGram 的功能集（幽灵模式、防撤回、消息历史、过滤器、翻译、直播模式等），同时跟进官方上游，让安全修复和平台变更的同步成本可控。
@@ -97,9 +101,14 @@ cmake --build out
 
 - **自动更新已关闭。** 上游的更新地址仍指向 AyuGram 的服务器（`update.ayugram.one`、
   `t.me/AyuGramReleases`）。在 IrisGram 有自己的更新服务之前，请勿开启。
-- **图标仍是 AyuGram 的。** 需要设计团队提供新图标。
 - **代码内部命名未改。** `ayu/` 目录、`ayu_*` 符号和 `ayu_*` 语言键保留原名，以减小与上游合并的
   冲突面。只有用户可见的文案是 IrisGram。
+
+更换 logo 后重新生成全套图标：
+
+```bash
+./scripts/make-icons.sh path/to/logo.png
+```
 
 ## 致谢
 
