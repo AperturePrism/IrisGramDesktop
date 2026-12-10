@@ -1,0 +1,22 @@
+diff --git a/third_party/skcms.cmake b/third_party/skcms.cmake
+index 1e70c2a..342eae4 100644
+--- a/third_party/skcms.cmake
++++ b/third_party/skcms.cmake
+@@ -40,7 +40,16 @@ function(target_link_skcms TARGET_NAME)
+ 
+   set(_use_avx2 FALSE)
+   set(_use_avx512 FALSE)
+-  if (CMAKE_SYSTEM_PROCESSOR MATCHES "x86_64" AND CMAKE_CXX_COMPILER_ID MATCHES "Clang")
++  # In a universal build (CMAKE_OSX_ARCHITECTURES lists more than one arch)
++  # these translation units are also compiled for arm64, where -march=x86-64
++  # is rejected. Skip them; the baseline code covers every architecture.
++  set(_universal_build FALSE)
++  if (CMAKE_OSX_ARCHITECTURES AND CMAKE_OSX_ARCHITECTURES MATCHES ";")
++    set(_universal_build TRUE)
++  endif()
++  if (NOT _universal_build
++      AND CMAKE_SYSTEM_PROCESSOR MATCHES "x86_64"
++      AND CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+     if (CXX_MAVX2_SUPPORTED AND CXX_MF16C_SUPPORTED)
+       set(_use_avx2 TRUE)
+     endif()
