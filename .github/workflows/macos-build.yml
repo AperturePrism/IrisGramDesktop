@@ -85,7 +85,13 @@ jobs:
 
           sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
 
-          sudo sed -i '' '/CMAKE_${lang}_FLAGS_DEBUG_INIT/s/ -g//' /opt/homebrew/share/cmake/Modules/Compiler/GNU.cmake
+          # The Homebrew prefix differs between the images: /opt/homebrew on
+          # arm64, /usr/local on Intel. Upstream hardcodes the arm64 path.
+          for prefix in /opt/homebrew /usr/local; do
+            if [ -f "$prefix/share/cmake/Modules/Compiler/GNU.cmake" ]; then
+              sudo sed -i '' '/CMAKE_${lang}_FLAGS_DEBUG_INIT/s/ -g//' "$prefix/share/cmake/Modules/Compiler/GNU.cmake"
+            fi
+          done
 
       - name: Libraries cache.
         id: cache-libs
