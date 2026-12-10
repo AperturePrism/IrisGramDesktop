@@ -96,6 +96,10 @@ environment = {
     'THIRDPARTY_DIR': thirdPartyDir,
     'PATH_PREFIX': pathPrefix,
     'CMAKE_GENERATOR': 'Ninja Multi-Config',
+    # Universal builds compile every dependency twice. CI only needs the
+    # runner's own architecture, which halves the build and avoids the
+    # arm64/x86 flag clashes in third-party SIMD code.
+    'OSX_ARCHS': os.environ.get('IRISGRAM_OSX_ARCHS', 'x86_64;arm64'),
 }
 if (win32):
     environment.update({
@@ -636,7 +640,7 @@ depends:patches/xz-5.4.patch
     git apply ../patches/xz-5.4.patch
     sed -i '' '\\@check_symbol_exists(futimens "sys/types.h;sys/stat.h" HAVE_FUTIMENS)@d' CMakeLists.txt
     CFLAGS="$UNGUARDED" CPPFLAGS="$UNGUARDED" cmake -B build . \\
-        -D CMAKE_OSX_ARCHITECTURES="x86_64;arm64" \\
+        -D CMAKE_OSX_ARCHITECTURES=$OSX_ARCHS \\
         -D CMAKE_INSTALL_PREFIX:STRING=$USED_PREFIX
     cmake --build build
     cmake --install build
@@ -796,7 +800,7 @@ win:
     cmake --install out --config Release
 mac:
     CFLAGS="$UNGUARDED -DUSE_WEIGHTS_FILE" CPPFLAGS="$UNGUARDED" cmake -B build . \\
-        -D CMAKE_OSX_ARCHITECTURES="x86_64;arm64" \\
+        -D CMAKE_OSX_ARCHITECTURES=$OSX_ARCHS \\
         -D CMAKE_BUILD_TYPE=Release \\
         -D CMAKE_INSTALL_PREFIX:STRING=$USED_PREFIX \\
         -D OPUS_DRED=ON
@@ -820,7 +824,7 @@ release:
     cd Debug
     cmake ../.. \\
         -D CMAKE_BUILD_TYPE=Debug \\
-        -D CMAKE_OSX_ARCHITECTURES="x86_64;arm64"
+        -D CMAKE_OSX_ARCHITECTURES=$OSX_ARCHS
     cmake --build .
 release:
     cd ..
@@ -828,7 +832,7 @@ release:
     cd Release
     cmake ../.. \\
         -D CMAKE_BUILD_TYPE=Release \\
-        -D CMAKE_OSX_ARCHITECTURES="x86_64;arm64"
+        -D CMAKE_OSX_ARCHITECTURES=$OSX_ARCHS
     cmake --build .
 """)
 
@@ -1006,7 +1010,7 @@ release:
     cmake --install . --config Release
 mac:
     cmake . \\
-        -D CMAKE_OSX_ARCHITECTURES="x86_64;arm64" \\
+        -D CMAKE_OSX_ARCHITECTURES=$OSX_ARCHS \\
         -D CMAKE_INSTALL_PREFIX:STRING=$USED_PREFIX \\
         -D BUILD_SHARED_LIBS=OFF \\
         -D AVIF_ENABLE_WERROR=OFF \\
@@ -1100,7 +1104,7 @@ release:
     cmake --install . --config Release
 mac:
     cmake . \\
-        -D CMAKE_OSX_ARCHITECTURES="x86_64;arm64" \\
+        -D CMAKE_OSX_ARCHITECTURES=$OSX_ARCHS \\
         -D CMAKE_INSTALL_PREFIX:STRING=$USED_PREFIX \\
         ${cmake_defines}
     cmake --build . --config MinSizeRel
@@ -1427,7 +1431,7 @@ release:
     cmake --install . --config Release
 mac:
     cmake . \\
-        -D CMAKE_OSX_ARCHITECTURES="x86_64;arm64" \\
+        -D CMAKE_OSX_ARCHITECTURES=$OSX_ARCHS \\
         -D CMAKE_INSTALL_PREFIX:STRING=$USED_PREFIX \\
         -D BUILD_SHARED_LIBS=OFF \\
         -D BUILD_DOCUMENTATION=OFF \\
@@ -1477,7 +1481,7 @@ mac:
         -D ALSOFT_UTILS=OFF \\
         -D ALSOFT_TESTS=OFF \\
         -D LIBTYPE:STRING=STATIC \\
-        -D CMAKE_OSX_ARCHITECTURES="x86_64;arm64"
+        -D CMAKE_OSX_ARCHITECTURES=$OSX_ARCHS
     cmake --build build
     cmake --install build
 """)
@@ -1516,7 +1520,7 @@ mac:
     cmake -S "$PREPARE_DIR/breakpad" -B out -G "Ninja Multi-Config" \\
         -DBREAKPAD_SOURCE_DIR="$PWD" \\
         -DCMAKE_INSTALL_PREFIX="$PWD" \\
-        -DCMAKE_OSX_ARCHITECTURES="x86_64;arm64"
+        -DCMAKE_OSX_ARCHITECTURES=$OSX_ARCHS
     cmake --build out --config Debug --parallel
     cmake --install out --config Debug
 release:
@@ -1693,7 +1697,7 @@ mac:
         -no-feature-brotli \
         -no-feature-cxx17_filesystem \
         -platform macx-clang -- \
-        -DCMAKE_OSX_ARCHITECTURES="x86_64;arm64" \
+        -DCMAKE_OSX_ARCHITECTURES=$OSX_ARCHS \
         -DCMAKE_OSX_SYSROOT="$SDKROOT" \
         -DCMAKE_OSX_DEPLOYMENT_TARGET="$MACOSX_DEPLOYMENT_TARGET" \
         -DCMAKE_PREFIX_PATH="$USED_PREFIX" \
@@ -1955,7 +1959,7 @@ mac:
         cd out/$BUILD_CONFIG
         cmake \
             -DCMAKE_BUILD_TYPE=$BUILD_CONFIG \
-            -DCMAKE_OSX_ARCHITECTURES="x86_64;arm64" \
+            -DCMAKE_OSX_ARCHITECTURES=$OSX_ARCHS \
             -DOPENSSL_FOUND=1 \
             -DOPENSSL_INCLUDE_DIR=$LIBS_DIR/openssl3/include \
             -DOPENSSL_SSL_LIBRARY=$LIBS_DIR/openssl3/libssl.a \
