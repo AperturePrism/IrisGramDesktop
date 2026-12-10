@@ -37,7 +37,9 @@ on:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  # Do not cancel: the Libraries cache is only written when a run finishes, so
+  # cancelling a run would throw away an hour of dependency compilation.
+  cancel-in-progress: false
 
 jobs:
   macos:
