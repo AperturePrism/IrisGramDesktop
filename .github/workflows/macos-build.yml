@@ -44,11 +44,12 @@ concurrency:
 jobs:
   macos:
     name: MacOS
-    # GitHub's hosted macOS pool is capacity constrained, so jobs often sit
-    # queued for a long time or fail to be acquired. macos-15 is the Intel
-    # image with a separate (usually larger) runner pool.
-    # Swap to depot-macos-latest for the fastest builds.
-    runs-on: macos-15
+    # The Intel image (x86_64) is used deliberately: it ships Xcode 16.4,
+    # while the arm64 images ship Xcode 26/27, where clang rejects
+    # `_Nonnull` on non-pointer types (abseil's absl_nonnull expands to it).
+    # That breaks building tg_owt, so the arm64 images cannot compile
+    # Telegram Desktop as-is. Upstream CI hits the same wall on arm64.
+    runs-on: macos-15-intel
 
     strategy:
       matrix:
