@@ -1,0 +1,31 @@
+diff --git a/src/api/make_ref_counted.h b/src/api/make_ref_counted.h
+index 359271a1..11515ce0 100644
+--- a/src/api/make_ref_counted.h
++++ b/src/api/make_ref_counted.h
+@@ -86,7 +86,7 @@ template <
+     typename std::enable_if<std::is_convertible_v<T*, RefCountInterface*> &&
+                                 std::is_abstract_v<T>,
+                             T>::type* = nullptr>
+-absl_nonnull scoped_refptr<T> make_ref_counted(Args&&... args) {
++scoped_refptr<T> make_ref_counted(Args&&... args) {
+   return scoped_refptr<T>(new RefCountedObject<T>(std::forward<Args>(args)...));
+ }
+ 
+@@ -99,7 +99,7 @@ template <
+         !std::is_convertible_v<T*, RefCountInterface*> &&
+             webrtc_make_ref_counted_internal::HasAddRefAndRelease<T>::value,
+         T>::type* = nullptr>
+-absl_nonnull scoped_refptr<T> make_ref_counted(Args&&... args) {
++scoped_refptr<T> make_ref_counted(Args&&... args) {
+   return scoped_refptr<T>(new T(std::forward<Args>(args)...));
+ }
+ 
+@@ -113,7 +113,7 @@ template <
+             !webrtc_make_ref_counted_internal::HasAddRefAndRelease<T>::value,
+ 
+         T>::type* = nullptr>
+-absl_nonnull scoped_refptr<FinalRefCountedObject<T>> make_ref_counted(
++scoped_refptr<FinalRefCountedObject<T>> make_ref_counted(
+     Args&&... args) {
+   return scoped_refptr<FinalRefCountedObject<T>>(
+       new FinalRefCountedObject<T>(std::forward<Args>(args)...));
