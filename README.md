@@ -33,6 +33,9 @@ Inherited from AyuGram:
 
 This is a **work in progress**. Expect rough edges.
 
+See [`docs/STATUS.md`](docs/STATUS.md) for the full project status, or
+[`docs/STATUS-EN.md`](docs/STATUS-EN.md) for the English version.
+
 ## Repositories
 
 | Repository | Purpose |

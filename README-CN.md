@@ -33,6 +33,9 @@
 
 这是一个**进行中的项目**，请预期会有粗糙的地方。
 
+完整的项目状态见 [`docs/STATUS.md`](docs/STATUS.md)，英文版见
+[`docs/STATUS-EN.md`](docs/STATUS-EN.md)。
+
 ## 仓库
 
 | 仓库 | 用途 |

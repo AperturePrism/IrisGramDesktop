@@ -1,0 +1,165 @@
+# IrisGram — Project Status
+
+AperturePrism's Telegram desktop client, based on AyuGram and synced to upstream Telegram Desktop **v7.5.2**.
+
+This document tracks the state of the upstream sync, the rebrand, and the CI setup.
+
+## Status
+
+| Item | State |
+|---|---|
+| Upstream sync | ✅ official v7.5.2 merged |
+| Source conflicts | ✅ 91 resolved, 0 remaining |
+| Submodules | ✅ 39 initialized; `lib_ui` / `codegen` forks hosted on GitHub |
+| Rebrand | ✅ app name, bundle id, packaging metadata, UI strings |
+| GitHub / CI | ✅ three repositories created, macOS CI running |
+| Compile verification | 🔄 CI building (dependency stage) |
+| Feature regression testing | ⏳ in progress |
+
+This is a **work in progress**. Expect rough edges.
+
+## GitHub repositories
+
+| Repository | Purpose | Default branch |
+|---|---|---|
+| `AperturePrism/IrisGramDesktop` | Main repository | `sync/v7.5.2` |
+| `AperturePrism/irisgram-lib_ui` | `lib_ui` fork (upstream + AyuGram changes) | `sync/v7.5.2` |
+| `AperturePrism/irisgram-codegen` | `codegen` fork (upstream + AyuGram changes) | `sync/v7.5.2` |
+
+All three are public, as required by the GPL.
+
+CI credentials are stored as repository secrets:
+
+- `TDESKTOP_API_ID`
+- `TDESKTOP_API_HASH`
+
+## CI
+
+`.github/workflows/macos-build.yml` (adapted from the upstream `mac.yml`):
+
+- The runner is **`macos-15-intel`** (x86_64 with Xcode 16.4).
+  The arm64 images (`macos-15` / `macos-latest`) ship Xcode 26/27, whose clang no longer
+  allows `_Nonnull` on non-pointer types — and abseil's `absl_nonnull` expands to exactly
+  that. Building `tg_owt` then fails with
+  `nullability specifier '_Nonnull' cannot be applied to non-pointer type`.
+  Upstream hits the same wall on arm64; this is not something our merge introduced.
+- Dependencies are cached with `actions/cache`, keyed on the hash of `prepare.py`. Once the
+  cache is warm, the dependency stage is skipped.
+- `cancel-in-progress: false` — cancelling a run throws away an hour of dependency compilation.
+- The artifact is named `IrisGram`.
+- API credentials are read from the `TDESKTOP_API_ID` / `TDESKTOP_API_HASH` secrets.
+
+Extracting compile errors from a run:
+
+```bash
+./scripts/ci-errors.sh            # latest run
+./scripts/ci-errors.sh <run-id>   # specific run
+./scripts/ci-errors.sh --list     # list runs
+```
+
+### CI pitfalls hit so far
+
+1. **Workflow not indexed at all** — the `.github/**` entry in `paths-ignore` filtered out the
+   workflow file itself. A `!.github/workflows/mac.yml` re-include does not bring it back;
+   the whole rule had to go.
+2. **"The job was not acquired by Runner of type hosted"** — GitHub's hosted macOS arm64
+   pool is capacity constrained. `macos-15-intel` queues normally.
+3. **`_Nonnull` compile error** — see above; the newer Xcode on arm64 is too strict.
+
+## Branches
+
+```
+sync/v7.5.2   ← working branch: AyuGram + official v7.5.2 + IrisGram branding
+main          ← AyuGram baseline (7.2.9), kept for reference
+v7.5.2       ← official upstream tag
+```
+
+## Local submodule forks
+
+`lib_ui` and `codegen` are AyuGram's forks, each merged with the corresponding upstream
+update and pushed to the team repositories above:
+
+```
+/Users/coldbreeze/Dev/TG-Self-construction/forks/
+├── lib_ui      ← branch sync/v7.5.2
+└── codegen     ← branch sync/v7.5.2
+```
+
+`.gitmodules` points at the GitHub URLs, so any machine can clone.
+
+## Branding
+
+| Item | Value |
+|---|---|
+| App name | `IrisGram` |
+| Bundle ID | `one.irisgram.IrisGram` |
+| Executable | `IrisGram` |
+| Team | AperturePrism |
+| Desktop ID | `com.irisgram.desktop` |
+
+Deliberately **not** renamed, to keep upstream merges small:
+
+- the `ayu/` directory and `ayu_*` symbols
+- `ayu_*` language keys (their values now say IrisGram)
+
+## What is left
+
+### 1. Compile verification (required)
+
+CI builds on every push to `sync/**`. The first successful run exposes the real API
+adaptation errors, which then need fixing one by one.
+
+### 2. Feature regression
+
+After merging 3365 upstream commits, these AyuGram features need testing on a real client:
+
+- Ghost mode / anti-recall / message history (`ayu/data/messages_storage.cpp`)
+- Filters (`ayu/features/filters/`)
+- Translator (`ayu/features/translator/`)
+- Streamer mode, message shot, forward sync
+- Settings pages (`ayu/ui/settings/`)
+- macOS menus and tray
+
+### 3. Icons and resources
+
+The `AppIcon-*.icon` set is still AyuGram's. A new icon set is needed.
+
+### 4. Upstream infrastructure (intentionally untouched)
+
+These still point at AyuGram's servers:
+
+```cpp
+storage/localstorage.cpp:  https://update.ayugram.one/
+core/update_checker.cpp:    https://t.me/AyuGramReleases
+core/application.cpp:       https://github.com/AyuGram/AyuGramDesktop/releases
+```
+
+IrisGram needs its own update server, or auto-update stays off. **Do not enable it until
+then** — otherwise the client downloads someone else's package.
+
+## Merge problems found and fixed
+
+1. `Ui::Painter` was removed upstream → 12 AyuGram files switched to `QPainter`.
+2. `QPainter(this)` as a temporary destroyed it immediately → replaced with a named variable.
+3. Leftover half-line in `settings_experimental.cpp` → unbalanced parentheses.
+4. A function duplicated into the top of `history_view_media_grouped.cpp` → removed.
+5. A function body in `history.cpp` trapped inside a `/*LOG(...)*/` comment → restored.
+6. `intro_start.h` deleted by AyuGram but still included by its `.cpp` → restored from
+   upstream and added to CMake.
+7. Submodule gitlinks pointed at commits that did not exist on any remote → repointed at
+   the team forks.
+
+## Syncing upstream again
+
+Upstream moves every one or two releases — do not let the gap grow. The procedure:
+
+```bash
+git fetch upstream
+git switch -c sync/v7.x.x
+git merge v7.x.x
+# resolve conflicts → build → regression test → merge back
+```
+
+Conflicts concentrate in `history/` (26), `settings/` (10), `info/` (8) and `boxes/` (7).
+Upstream refactors the contact list, the settings framework and message rendering most
+often.
