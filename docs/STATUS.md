@@ -62,7 +62,13 @@ AperturePrism 团队的 Telegram 桌面客户端，基于 AyuGram，已同步官
    自引用规则 `!.github/workflows/mac.yml` 不足以救回来，去掉整条规则才生效。
 2. **"The job was not acquired by Runner of type hosted"** —— GitHub 托管的 macOS arm64
    runner 容量紧张。换 `macos-15-intel` 后队列正常。
-3. **`_Nonnull` 报错** —— 见上，arm64 的新 Xcode 太严。
+3. **`_Nonnull` 报错** —— 见上，arm64 的新 Xcode 太严。已备好 patch：
+   `Telegram/build/patches/tg_owt/absl-nonnull-scoped-refptr.patch`，并在 `prepare.py`
+   的 `tg_owt` 阶段自动应用。Intel 镜像若也报这个错，patch 会直接生效。
+4. **`brew update && brew upgrade` 卡住一小时** —— 上游照抄的步骤，在 Intel 镜像上极慢。
+   已改为只装缺失的工具（镜像自带版本够用）。
+5. **`sed: /opt/homebrew/.../GNU.cmake: No such file or directory`** —— 上游硬编码了
+   arm64 的 Homebrew 路径。已改为自动探测 `/opt/homebrew` 与 `/usr/local`。
 
 ## 分支结构
 

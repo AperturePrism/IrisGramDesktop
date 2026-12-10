@@ -65,7 +65,15 @@ Extracting compile errors from a run:
    the whole rule had to go.
 2. **"The job was not acquired by Runner of type hosted"** — GitHub's hosted macOS arm64
    pool is capacity constrained. `macos-15-intel` queues normally.
-3. **`_Nonnull` compile error** — see above; the newer Xcode on arm64 is too strict.
+3. **`_Nonnull` compile error** — see above; the newer Xcode on arm64 is too strict. A
+   patch is ready at `Telegram/build/patches/tg_owt/absl-nonnull-scoped-refptr.patch` and
+   is applied automatically by the `tg_owt` stage in `prepare.py`, so it kicks in if the
+   Intel image hits the same wall.
+4. **`brew update && brew upgrade` taking over an hour** — copied verbatim from upstream,
+   glacial on the Intel image. Now only the missing tools are installed; the image already
+   ships usable versions.
+5. **`sed: /opt/homebrew/.../GNU.cmake: No such file or directory`** — upstream hardcodes
+   the arm64 Homebrew prefix. Now both `/opt/homebrew` and `/usr/local` are probed.
 
 ## Branches
 
