@@ -18,10 +18,10 @@
 	url = https://github.com/desktop-app/lib_base.git
 [submodule "Telegram/codegen"]
 	path = Telegram/codegen
-	url = /Users/coldbreeze/Dev/TG-Self-construction/forks/codegen
+	url = https://github.com/AperturePrism/irisgram-codegen.git
 [submodule "Telegram/lib_ui"]
 	path = Telegram/lib_ui
-	url = /Users/coldbreeze/Dev/TG-Self-construction/forks/lib_ui
+	url = https://github.com/AperturePrism/irisgram-lib_ui.git
 [submodule "Telegram/lib_lottie"]
 	path = Telegram/lib_lottie
 	url = https://github.com/desktop-app/lib_lottie.git
