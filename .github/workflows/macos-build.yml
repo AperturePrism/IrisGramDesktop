@@ -72,13 +72,16 @@ jobs:
           path: ${{ env.REPO_NAME }}
 
       - name: First set up.
-        # brew update/brew upgrade are skipped on purpose: on the Intel image
-        # they take over an hour, and the runner image already ships every
-        # tool the build needs. Installing only the missing ones is fast.
+        # `brew install` implicitly runs `brew update`, which takes tens of
+        # minutes on the Intel image. The tools are already present or come
+        # from the bottle cache, so auto-update is turned off.
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+          HOMEBREW_NO_INSTALL_CLEANUP: "1"
         run: |
           sudo chown -R `whoami`:admin /usr/local/share
 
-          brew install automake libtool meson nasm ninja pkg-config || true
+          brew install automake libtool meson nasm ninja pkg-config
 
           # Disable spotlight.
           sudo mdutil -a -i off
