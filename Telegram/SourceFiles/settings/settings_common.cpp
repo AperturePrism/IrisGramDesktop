@@ -822,32 +822,26 @@ void AddPremiumStar(
 	const auto fullHeight = buttonSt.height
 		+ rect::m::sum::v(buttonSt.padding);
 	ministarsContainer->resize(fullHeight, fullHeight);
-	using MiniStars = Ui::Premium::ColoredMiniStars;
-	const auto ministars = button->lifetime().make_state<MiniStars>(
-		ministarsContainer,
-		false);
-	ministars->setColorOverride(stops);
-
-	const auto isPausedValue
-		= button->lifetime().make_state<rpl::variable<bool>>(isPaused());
-	isPausedValue->value() | rpl::on_next([=](bool value) {
-		ministars->setPaused(value);
-	}, ministarsContainer->lifetime());
-
-	ministarsContainer->paintRequest(
-	) | rpl::on_next([=] {
-		(*isPausedValue) = isPaused();
-		auto p = QPainter(ministarsContainer);
-		{
-			constexpr auto kScale = 0.35;
-			const auto r = ministarsContainer->rect();
-			p.translate(r.center());
-			p.scale(kScale, kScale);
-			p.translate(-r.center());
-		}
-		// remove cringe stars animation
-		// ministars->paint(p);
-	}, ministarsContainer->lifetime());
+	using Particles = Ui::Premium::StarParticles;
+	constexpr auto kParticleCount = 16;
+	auto &lifetime = ministarsContainer->lifetime();
+	const auto particles = lifetime.make_state<Particles>(
+		[=](const QRect &) { ministarsContainer->update(); },
+		kParticleCount);
+	particles->setColors(stops.front().second, stops.back().second);
+	if (credits) {
+		particles->setGlyph(Particles::Glyph::Star);
+	}
+	ministarsContainer->paintOn([=](QPainter &p) {
+		constexpr auto kParticleScale = 0.5;
+		const auto field = QRectF(ministarsContainer->rect());
+		p.translate(field.center());
+		p.scale(kParticleScale, kParticleScale);
+		p.translate(-field.center());
+		p.setRenderHint(QPainter::SmoothPixmapTransform);
+		particles->setPaused(isPaused() || anim::Disabled());
+		particles->paint(p, field);
+	});
 
 	const auto badge = Ui::CreateChild<Ui::RpWidget>(button.get());
 
