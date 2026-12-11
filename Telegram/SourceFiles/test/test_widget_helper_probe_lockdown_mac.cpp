@@ -21,7 +21,15 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include <mach/mach.h>
 #include <mach/mach_vm.h>
 #include <mach_debug/mach_debug.h>
+// The IPC object type enums live in this header, which mach_debug.h does not
+// pull in. Older SDKs ship the header only alongside XNU sources, so the port
+// space probe below degrades gracefully when it is missing.
+#if __has_include(<mach_debug/ipc_info.h>)
 #include <mach_debug/ipc_info.h>
+#define IRISGRAM_HAVE_IPC_INFO 1
+#else // __has_include(<mach_debug/ipc_info.h>)
+#define IRISGRAM_HAVE_IPC_INFO 0
+#endif // __has_include(<mach_debug/ipc_info.h>)
 #include <netinet/in.h>
 #include <servers/bootstrap.h>
 #include <sys/param.h>
@@ -412,6 +420,7 @@ std::string Format(const char *format, ...) {
 	return clock_gettime_nsec_np(CLOCK_UPTIME_RAW) / 1000;
 }
 
+#if IRISGRAM_HAVE_IPC_INFO
 [[nodiscard]] const char *KernelTypeName(ipc_info_object_type_t type) {
 	switch (type) {
 	case IPC_OTYPE_NONE: return "NONE";
@@ -455,6 +464,11 @@ std::string Format(const char *format, ...) {
 	default: return "OTHER";
 	}
 }
+#else // IRISGRAM_HAVE_IPC_INFO
+[[nodiscard]] const char *KernelTypeName(natural_t) {
+	return "UNKNOWN";
+}
+#endif // IRISGRAM_HAVE_IPC_INFO
 
 [[nodiscard]] std::string RightsText(mach_port_type_t type) {
 	struct Bit {
@@ -845,6 +859,7 @@ using MainConnectionID = int(*)();
 using PreflightScreenCaptureAccess = bool(*)();
 #endif // OS_MAC_STORE
 
+#if IRISGRAM_HAVE_IPC_INFO
 [[nodiscard]] MachSnapshot SnapshotMach() {
 	auto result = MachSnapshot();
 	auto info = ipc_info_space_t();
@@ -905,6 +920,13 @@ using PreflightScreenCaptureAccess = bool(*)();
 	std::ranges::sort(result.entries, std::less<>(), &MachEntry::name);
 	return result;
 }
+#else // IRISGRAM_HAVE_IPC_INFO
+[[nodiscard]] MachSnapshot SnapshotMach() {
+	auto result = MachSnapshot();
+	result.error = "mach_debug/ipc_info.h is unavailable in this SDK";
+	return result;
+}
+#endif // IRISGRAM_HAVE_IPC_INFO
 
 [[nodiscard]] const MachEntry *FindEntry(
 		const MachSnapshot &snapshot,
@@ -2219,6 +2241,7 @@ void Probe::readFirehose() {
 			int(after.entries.size()));
 }
 
+#if IRISGRAM_HAVE_IPC_INFO
 std::string Probe::firehoseRefusal(mach_port_name_t name) const {
 	const auto entry = FindEntry(_post, name);
 	if (!entry) {
@@ -2261,6 +2284,11 @@ std::string Probe::firehoseRefusal(mach_port_name_t name) const {
 	}
 	return std::string();
 }
+#else // IRISGRAM_HAVE_IPC_INFO
+std::string Probe::firehoseRefusal(mach_port_name_t name) const {
+	return Format("0x%x: kernel object types unavailable", name);
+}
+#endif // IRISGRAM_HAVE_IPC_INFO
 
 void Probe::listDescriptors() {
 	if (!_descriptors.error.empty()) {
@@ -2455,6 +2483,7 @@ std::string Probe::portSetMembers(mach_port_name_t name) {
 	return result + "]";
 }
 
+#if IRISGRAM_HAVE_IPC_INFO
 void Probe::classifyEntry(
 		const MachEntry &entry,
 		const std::vector<mach_port_name_t> &threads,
@@ -2619,6 +2648,14 @@ void Probe::classifyEntry(
 		_report.row(row + detail + " class=" + label);
 	}
 }
+#else // IRISGRAM_HAVE_IPC_INFO
+void Probe::classifyEntry(
+		const MachEntry &,
+		const std::vector<mach_port_name_t> &,
+		mach_port_name_t,
+		mach_port_name_t) {
+}
+#endif // IRISGRAM_HAVE_IPC_INFO
 
 void Probe::listMach() {
 	if (!_post.error.empty()) {
@@ -2666,6 +2703,7 @@ void Probe::listMach() {
 	} else {
 		_failures.push_back("task_threads: " + KernText(threadsRead));
 	}
+#if IRISGRAM_HAVE_IPC_INFO
 	const auto has = [&](ipc_info_object_type_t wanted) {
 		for (const auto &entry : _post.entries) {
 			auto type = ipc_info_object_type_t(IPC_OTYPE_NONE);
@@ -2694,6 +2732,7 @@ void Probe::listMach() {
 				+ KernText(kr));
 		}
 	}
+#endif // IRISGRAM_HAVE_IPC_INFO
 	_report.row(Format(
 		"mach identities: task=0x%x threads=%d host=0x%x task-name=0x%x"
 		" bootstrap=0x%x",
