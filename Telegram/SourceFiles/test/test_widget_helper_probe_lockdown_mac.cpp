@@ -21,15 +21,17 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include <mach/mach.h>
 #include <mach/mach_vm.h>
 #include <mach_debug/mach_debug.h>
-// The IPC object type enums live in this header, which mach_debug.h does not
-// pull in. Older SDKs ship the header only alongside XNU sources, so the port
-// space probe below degrades gracefully when it is missing.
-#if __has_include(<mach_debug/ipc_info.h>)
+// The IPC object type enums live in this header. Recent SDKs also ship the
+// ipc_info_object_type_t enum there, but the Xcode 16 SDK has the header
+// without the enum, so the SDK version is what actually decides. The port
+// space probe degrades gracefully when the enum is unavailable.
+#include <AvailabilityMacros.h>
+#if __MAC_OS_X_VERSION_MAX_ALLOWED >= 260000
 #include <mach_debug/ipc_info.h>
 #define IRISGRAM_HAVE_IPC_INFO 1
-#else // __has_include(<mach_debug/ipc_info.h>)
+#else // __MAC_OS_X_VERSION_MAX_ALLOWED >= 260000
 #define IRISGRAM_HAVE_IPC_INFO 0
-#endif // __has_include(<mach_debug/ipc_info.h>)
+#endif // __MAC_OS_X_VERSION_MAX_ALLOWED >= 260000
 #include <netinet/in.h>
 #include <servers/bootstrap.h>
 #include <sys/param.h>
