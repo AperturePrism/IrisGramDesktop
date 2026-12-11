@@ -103,9 +103,9 @@ jobs:
             fi
           done
 
-      - name: Libraries cache.
+      - name: Restore libraries cache.
         id: cache-libs
-        uses: actions/cache@v4
+        uses: actions/cache/restore@v4
         with:
           path: |
             Libraries
@@ -116,6 +116,17 @@ jobs:
       - name: Libraries.
         run: |
           ./$REPO_NAME/Telegram/build/prepare/mac.sh skip-release silent
+
+      # Saved right after the dependencies are built, not at job teardown, so a
+      # later build failure still leaves a usable cache behind.
+      - name: Save libraries cache.
+        if: steps.cache-libs.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            Libraries
+            ThirdParty
+          key: ${{ steps.cache-libs.outputs.cache-primary-key }}
 
       - name: Free up some disk space.
         run: bash "$REPO_NAME/Telegram/build/prune_libraries.sh" Libraries local -name '*.a' -o -name '*.h' -o -name '*.hpp' -o -name '*.inc' -o -name '*.cmake' -o -name '*.pc' -o -path '*/include/*' -o -path '*/objects-*' -o -path '*/cache_keys/*' -o -path '*/patches/*' -o -perm +111
