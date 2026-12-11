@@ -81,7 +81,14 @@ jobs:
         run: |
           sudo chown -R `whoami`:admin /usr/local/share
 
-          brew install automake libtool meson nasm ninja pkg-config
+          # `brew link` fails when the image already ships a version of the
+          # same formula. The tools are usable either way, so do not abort.
+          brew install automake libtool meson nasm ninja pkg-config || {
+            echo "brew install reported a failure; verifying the tools instead"
+            for tool in automake libtool meson nasm ninja pkg-config; do
+              command -v "$tool" >/dev/null || { echo "missing: $tool" >&2; exit 1; }
+            done
+          }
 
           # Disable spotlight.
           sudo mdutil -a -i off
