@@ -107,11 +107,6 @@ jobs:
           restore-keys: ${{ runner.OS }}-irisgram-libs-
 
       - name: Libraries.
-        env:
-          # Build dependencies for the runner's own architecture only. The
-          # universal build compiles everything twice and trips over x86-only
-          # SIMD flags in third-party code when targeting arm64.
-          IRISGRAM_OSX_ARCHS: x86_64
         run: |
           ./$REPO_NAME/Telegram/build/prepare/mac.sh skip-release silent
 
