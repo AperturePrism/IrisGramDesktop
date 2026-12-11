@@ -21,6 +21,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include <mach/mach.h>
 #include <mach/mach_vm.h>
 #include <mach_debug/mach_debug.h>
+#include <mach_debug/ipc_info.h>
 #include <netinet/in.h>
 #include <servers/bootstrap.h>
 #include <sys/param.h>
