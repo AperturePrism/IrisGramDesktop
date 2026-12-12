@@ -128,7 +128,7 @@ public:
 		enableMouseSelecting();
 	}
 
-	not_null<QAction*> action() const override { return _dummyAction; }
+	not_null<QAction*> action() const { return _dummyAction; }
 	bool isEnabled() const override { return true; }
 
 protected:
@@ -209,7 +209,7 @@ public:
 		enableMouseSelecting();
 	}
 
-	not_null<QAction*> action() const override { return _dummyAction; }
+	not_null<QAction*> action() const { return _dummyAction; }
 	bool isEnabled() const override { return true; }
 
 protected:

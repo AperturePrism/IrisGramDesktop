@@ -37,7 +37,7 @@ public:
 		QString subtext);
 
 	bool isEnabled() const override;
-	not_null<QAction*> action() const override;
+	not_null<QAction*> action() const;
 
 	void handleKeyPress(not_null<QKeyEvent*> e) override;
 
