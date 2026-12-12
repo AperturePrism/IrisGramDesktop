@@ -169,11 +169,18 @@ jobs:
           -D CMAKE_COMPILE_WARNING_AS_ERROR=OFF \
           -D CMAKE_XCODE_ATTRIBUTE_CODE_SIGNING_ALLOWED=NO \
           -D TDESKTOP_API_TEST=ON \
+          -D CMAKE_EXPORT_COMPILE_COMMANDS=ON \
           -D DESKTOP_APP_DISABLE_AUTOUPDATE=ON \
           -D DESKTOP_APP_DISABLE_CRASH_REPORTS=ON \
           -D TDESKTOP_API_ID=$TDESKTOP_API_ID \
           -D TDESKTOP_API_HASH=$TDESKTOP_API_HASH \
           $DEFINE
+
+          DB=$(find ../out -name compile_commands.json | head -1)
+          if [ -n "$DB" ]; then
+            echo "syntax-checking AyuGram sources against $DB"
+            python3 ../scripts/syntax-check-ayu.py "$DB" || echo "::warning::AyuGram syntax check reported problems"
+          fi
 
           cmake --build ../out --config Debug --parallel
 
