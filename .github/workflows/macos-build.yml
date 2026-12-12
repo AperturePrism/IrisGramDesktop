@@ -44,12 +44,12 @@ concurrency:
 jobs:
   macos:
     name: MacOS
-    # The Intel image (x86_64) is used deliberately: it ships Xcode 16.4,
-    # while the arm64 images ship Xcode 26/27, where clang rejects
-    # `_Nonnull` on non-pointer types (abseil's absl_nonnull expands to it).
-    # That breaks building tg_owt, so the arm64 images cannot compile
-    # Telegram Desktop as-is. Upstream CI hits the same wall on arm64.
-    runs-on: macos-15-intel
+    # Homebrew stopped publishing Intel bottles in September 2026, so every
+    # `brew install` on macos-15-intel rebuilds its dependency chain from
+    # source and blows past the step timeout. The arm64 image is used instead.
+    # Its default Xcode is 16.4, the same as the Intel image, so the SDK
+    # workarounds in the tree still apply.
+    runs-on: macos-15
 
     strategy:
       matrix:
@@ -114,8 +114,10 @@ jobs:
           path: |
             Libraries
             ThirdParty
-          key: ${{ runner.OS }}-irisgram-libs-${{ hashFiles(format('{0}/{1}', env.REPO_NAME, env.PREPARE_PATH)) }}
-          restore-keys: ${{ runner.OS }}-irisgram-libs-
+          # The architecture belongs in the key: the x86_64 and arm64
+          # dependency trees are not interchangeable.
+          key: ${{ runner.OS }}-${{ runner.arch }}-irisgram-libs-${{ hashFiles(format('{0}/{1}', env.REPO_NAME, env.PREPARE_PATH)) }}
+          restore-keys: ${{ runner.OS }}-${{ runner.arch }}-irisgram-libs-
 
       - name: Libraries.
         run: |
