@@ -75,6 +75,9 @@ jobs:
         # `brew install` implicitly runs `brew update`, which takes tens of
         # minutes on the Intel image. The tools are already present or come
         # from the bottle cache, so auto-update is turned off.
+        # Every step is bounded: a hanging brew lock or mdutil used to stall
+        # the whole job indefinitely.
+        timeout-minutes: 15
         env:
           HOMEBREW_NO_AUTO_UPDATE: "1"
           HOMEBREW_NO_INSTALL_CLEANUP: "1"
@@ -83,15 +86,15 @@ jobs:
 
           # `brew link` fails when the image already ships a version of the
           # same formula. The tools are usable either way, so do not abort.
-          brew install automake libtool meson nasm ninja pkg-config || {
+          timeout 600 brew install automake libtool meson nasm ninja pkg-config || {
             echo "brew install reported a failure; verifying the tools instead"
             for tool in automake libtool meson nasm ninja pkg-config; do
               command -v "$tool" >/dev/null || { echo "missing: $tool" >&2; exit 1; }
             done
           }
 
-          # Disable spotlight.
-          sudo mdutil -a -i off
+          # Disable spotlight; it can hang on some images.
+          timeout 120 sudo mdutil -a -i off || echo "mdutil timed out, continuing"
 
           sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
 
