@@ -84,14 +84,24 @@ jobs:
           sudo chown -R `whoami`:admin /usr/local/share
 
           missing=()
-          for tool in automake libtool meson nasm ninja pkg-config; do
+          for tool in automake meson nasm ninja pkg-config; do
             command -v "$tool" >/dev/null || missing+=("$tool")
           done
+          # macOS ships a BSD libtool that is not what automake wants, so the
+          # GNU one is always installed regardless of `command -v libtool`.
+          command -v glibtool >/dev/null || missing+=(libtool)
           if [ ${#missing[@]} -gt 0 ]; then
             echo "installing: ${missing[*]}"
             brew install "${missing[@]}"
           else
             echo "all build tools already present"
+          fi
+
+          # zlib's minizip runs autoreconf, which needs the GNU libtool named
+          # explicitly on arm64 Homebrew.
+          if command -v glibtool >/dev/null; then
+            echo "LIBTOOL=$(command -v glibtool)" >> "$GITHUB_ENV"
+            echo "ACLOCAL_PATH=$(brew --prefix)/share/aclocal" >> "$GITHUB_ENV"
           fi
 
           # Disable spotlight; it can hang on some images.
