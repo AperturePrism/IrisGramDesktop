@@ -232,7 +232,7 @@ struct ServiceTimeMetrics {
 }
 
 void PaintServiceTime(
-		Painter &p,
+		QPainter &p,
 		not_null<const Ui::ChatStyle*> st,
 		int left,
 		int top,
