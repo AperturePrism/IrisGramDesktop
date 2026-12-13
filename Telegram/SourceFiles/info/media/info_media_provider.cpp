@@ -32,12 +32,11 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "styles/style_chat_helpers.h"
 #include "styles/style_overview.h"
 
-
-	if (isMessageHidden(item)) {
-		return nullptr;
-	}
-
 #include <QtGui/QPainter>
+
+// AyuGram includes
+#include "ayu/utils/telegram_helpers.h"
+
 
 namespace Info::Media {
 namespace {
