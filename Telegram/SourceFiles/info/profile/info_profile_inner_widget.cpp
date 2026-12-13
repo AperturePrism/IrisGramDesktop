@@ -189,11 +189,13 @@ object_ptr<Ui::RpWidget> InnerWidget::setupContent(
 		const auto musicPeer = _sublist
 			? _sublist->sublistPeer().get()
 			: _peer.get();
+		// The top bar colour producer no longer exists upstream, so the
+		// music button falls back to the default cover colouring.
 		AddSavedMusic(
 			result.data(),
 			_controller,
 			musicPeer,
-			_topBarColor.value());
+			rpl::single(std::optional<QColor>()));
 		if (const auto user = _peer->asUser()) {
 			AddUnofficialSecurityRiskWarning(result.data(), user);
 		}
