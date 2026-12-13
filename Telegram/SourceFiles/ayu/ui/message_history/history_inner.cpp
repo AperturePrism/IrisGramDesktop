@@ -23,6 +23,7 @@
 #include "core/click_handler_types.h"
 #include "core/file_utilities.h"
 #include "crl/crl_async.h"
+#include "history/view/media/history_view_gram_transfer.h"
 #include "data/data_cloud_file.h"
 #include "data/data_document.h"
 #include "data/data_file_click_handler.h"
@@ -1057,6 +1058,15 @@ auto InnerWidget::viewForItem(const HistoryItem *item) -> Element * {
 		}
 	}
 	return nullptr;
+}
+
+HistoryView::GramReadLine *InnerWidget::elementGramReadLine() {
+	if (!_gramReadLine) {
+		_gramReadLine = std::make_unique<HistoryView::GramReadLine>([=] {
+			update();
+		});
+	}
+	return _gramReadLine.get();
 }
 
 void InnerWidget::paintEmpty(QPainter &p, not_null<const Ui::ChatStyle*> st) {

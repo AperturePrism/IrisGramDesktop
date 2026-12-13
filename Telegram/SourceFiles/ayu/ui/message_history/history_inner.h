@@ -24,6 +24,7 @@ class Session;
 
 namespace HistoryView {
 class Element;
+class GramReadLine;
 struct TextState;
 struct StateRequest;
 enum class CursorState : char;
@@ -228,6 +229,8 @@ private:
 	void updateMinMaxIds();
 	void updateEmptyText();
 	void paintEmpty(QPainter &p, not_null<const Ui::ChatStyle*> st);
+
+	HistoryView::GramReadLine *elementGramReadLine() override;
 	void addMessages(Direction direction, const std::vector<AyuMessageBase> &messages);
 	Element *viewForItem(const HistoryItem *item);
 
@@ -308,6 +311,7 @@ private:
 	bool _loadingDown = false;
 	int _loadRequestNum = 0;
 	Ui::Text::String _emptyText;
+	std::unique_ptr<HistoryView::GramReadLine> _gramReadLine;
 	QString _searchQuery;
 
 	MouseAction _mouseAction = MouseAction::None;
