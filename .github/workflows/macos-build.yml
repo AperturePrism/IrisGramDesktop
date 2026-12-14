@@ -60,6 +60,10 @@ jobs:
       UPLOAD_ARTIFACT: "true"
       ONLY_CACHE: "false"
       PREPARE_PATH: "Telegram/build/prepare/prepare.py"
+      # Release keeps the artifact small and is enough for functional testing.
+      # Override with `gh workflow run ... -f` or a matrix entry when a Debug
+      # build is needed for the test harness.
+      BUILD_CONFIG: "Release"
 
     steps:
       - name: Get repository name.
@@ -165,7 +169,7 @@ jobs:
           fi
 
           ./configure.sh \
-          -D CMAKE_CONFIGURATION_TYPES=Debug \
+          -D CMAKE_CONFIGURATION_TYPES=${{ env.BUILD_CONFIG }} \
           -D CMAKE_COMPILE_WARNING_AS_ERROR=OFF \
           -D CMAKE_XCODE_ATTRIBUTE_CODE_SIGNING_ALLOWED=NO \
           -D CMAKE_EXPORT_COMPILE_COMMANDS=ON \
@@ -181,12 +185,12 @@ jobs:
             python3 ../scripts/syntax-check-ayu.py "$DB" || echo "::warning::AyuGram syntax check reported problems"
           fi
 
-          cmake --build ../out --config Debug --parallel
+          cmake --build ../out --config $BUILD_CONFIG --parallel
 
       - name: Move artifact.
         if: env.UPLOAD_ARTIFACT == 'true'
         run: |
-          cd $REPO_NAME/out/Debug
+          cd $REPO_NAME/out/$BUILD_CONFIG
           mkdir artifact
           mv IrisGram.app artifact/ 2>/dev/null || mv Telegram.app artifact/
           mv Updater artifact/ 2>/dev/null || true
@@ -196,5 +200,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: ${{ env.ARTIFACT_NAME }}
-          path: ${{ env.REPO_NAME }}/out/Debug/artifact/
+          path: ${{ env.REPO_NAME }}/out/${{ env.BUILD_CONFIG }}/artifact/
           retention-days: 7
