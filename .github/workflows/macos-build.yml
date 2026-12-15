@@ -60,10 +60,11 @@ jobs:
       UPLOAD_ARTIFACT: "true"
       ONLY_CACHE: "false"
       PREPARE_PATH: "Telegram/build/prepare/prepare.py"
-      # Release keeps the artifact small and is enough for functional testing.
-      # Override with `gh workflow run ... -f` or a matrix entry when a Debug
-      # build is needed for the test harness.
-      BUILD_CONFIG: "Release"
+      # The Libraries cache is prepared with `skip-release` (debug-only Qt),
+      # so a Release app links against libQt6Core.a that is never built.
+      # Debug is the only config that links; strip the binary before upload
+      # to keep the artifact small.
+      BUILD_CONFIG: "Debug"
 
     steps:
       - name: Get repository name.
@@ -194,6 +195,18 @@ jobs:
           mkdir artifact
           mv IrisGram.app artifact/ 2>/dev/null || mv Telegram.app artifact/
           mv Updater artifact/ 2>/dev/null || true
+
+      - name: Strip debug symbols.
+        if: env.UPLOAD_ARTIFACT == 'true'
+        run: |
+          APP=$(ls -d $REPO_NAME/out/$BUILD_CONFIG/artifact/*.app | head -1)
+          # Debug binaries are ~4.5GB, which overflows the 32-bit offsets of
+          # the FAT_MAGIC header (Malformed Mach-o file) and is too large to
+          # download. Stripping local symbols and re-signing ad hoc leaves a
+          # working ~1.2GB app.
+          strip -x "$APP/Contents/MacOS/$(basename "$APP" .app)"
+          codesign --force --deep --sign - "$APP"
+          du -sh "$APP"
 
       - name: Upload artifact.
         if: env.UPLOAD_ARTIFACT == 'true'
