@@ -562,7 +562,7 @@ const QString &readAutoupdatePrefixRaw() {
 			return AutoupdatePrefix(value);
 		}
 	}
-	return AutoupdatePrefix("https://update.ayugram.one/");
+	return AutoupdatePrefix("https://github.com/AperturePrism/IrisGramDesktop/releases/");
 }
 
 void writeAutoupdatePrefix(const QString &prefix) {
@@ -571,7 +571,7 @@ void writeAutoupdatePrefix(const QString &prefix) {
 	}
 
 	const auto current = readAutoupdatePrefixRaw();
-    const auto fixedPrefix = QString::fromStdString("https://update.ayugram.one/");
+	const auto fixedPrefix = QString("https://github.com/AperturePrism/IrisGramDesktop/releases/");
 	if (current != fixedPrefix) {
 		AutoupdatePrefix(fixedPrefix);
 		QFile f(autoupdatePrefixFile());
