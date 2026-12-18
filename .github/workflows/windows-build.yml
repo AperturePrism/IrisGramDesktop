@@ -165,12 +165,13 @@ jobs:
             -D CMAKE_MSVC_DEBUG_INFORMATION_FORMAT= ^
             -D DESKTOP_APP_DISABLE_AUTOUPDATE=OFF ^
             -D DESKTOP_APP_DISABLE_CRASH_REPORTS=ON ^
-            -D DESKTOP_APP_MSVC_MP_COUNT=2 ^
+            -D DESKTOP_APP_MSVC_MP_COUNT=1 ^
             -D TDESKTOP_API_ID=%TDESKTOP_API_ID% ^
             -D TDESKTOP_API_HASH=%TDESKTOP_API_HASH%
 
-          # Cap concurrent cl.exe processes: MSBuild nodes times /MP
-          # workers, otherwise the runner runs out of heap space.
+          # Drop /MP: the Telegram project compiles alone, so cl.exe runs
+          # one translation unit at a time and each one gets the runner's
+          # whole memory instead of racing other cl.exe processes.
           cmake --build ..\out --config Debug --parallel 2
 
       - name: Pack update.
