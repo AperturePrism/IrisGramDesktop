@@ -548,6 +548,11 @@ QString autoupdatePrefixFile() {
 	return cWorkingDir() + "tdata/prefix";
 }
 
+const QString &AutoupdatePrefixFixed() {
+	return AutoupdatePrefix(
+		u"https://github.com/AperturePrism/IrisGramDesktop/releases/latest/download/"_q);
+}
+
 const QString &readAutoupdatePrefixRaw() {
 	Expects(!Core::UpdaterDisabled());
 
@@ -555,25 +560,20 @@ const QString &readAutoupdatePrefixRaw() {
 	if (!result.isEmpty()) {
 		return result;
 	}
-	QFile f(autoupdatePrefixFile());
-	if (f.open(QIODevice::ReadOnly)) {
-		const auto value = QString::fromUtf8(f.readAll());
-		if (!value.isEmpty()) {
-			return AutoupdatePrefix(value);
-		}
-	}
-	return AutoupdatePrefix("https://github.com/AperturePrism/IrisGramDesktop/releases/");
+	return AutoupdatePrefixFixed();
 }
 
-void writeAutoupdatePrefix(const QString &prefix) {
+void writeAutoupdatePrefix(const QString &) {
 	if (Core::UpdaterDisabled()) {
 		return;
 	}
 
-	const auto current = readAutoupdatePrefixRaw();
-	const auto fixedPrefix = QString("https://github.com/AperturePrism/IrisGramDesktop/releases/");
+	const auto &fixedPrefix = AutoupdatePrefixFixed();
+	auto current = QString();
+	if (QFile f(autoupdatePrefixFile()); f.open(QIODevice::ReadOnly)) {
+		current = QString::fromUtf8(f.readAll());
+	}
 	if (current != fixedPrefix) {
-		AutoupdatePrefix(fixedPrefix);
 		QFile f(autoupdatePrefixFile());
 		if (f.open(QIODevice::WriteOnly)) {
 			f.write(fixedPrefix.toUtf8());

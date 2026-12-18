@@ -129,18 +129,23 @@ After merging 3365 upstream commits, these AyuGram features need testing on a re
 - Settings pages (`ayu/ui/settings/`)
 - macOS menus and tray
 
-### 3. Upstream infrastructure (intentionally untouched)
+### 3. Update and signing infrastructure
 
-These still point at AyuGram's servers:
+Auto-update now uses IrisGram's own GitHub releases:
+
+- Feed: `https://github.com/AperturePrism/IrisGramDesktop/releases/latest/download/current6`
+- Trust root and manifest: `Telegram/Resources/update/` (IrisGram's own Ed25519 root and channel keys)
+- Packing: the `Packer` target built in CI (macOS produces `td-update-mac-arm-*` /
+  `td-update-mac-x64-*`, Windows produces `td-update-win-x64-*`)
+- Publishing: pushing a `v*` tag runs `.github/workflows/release.yml`, which needs the
+  `IRISGRAM_UPDATE_KEY` repository secret (the stable-channel Ed25519 private key, never committed)
+
+Still pointing at AyuGram's servers (pending):
 
 ```cpp
-storage/localstorage.cpp:  https://update.ayugram.one/
-core/update_checker.cpp:    https://t.me/AyuGramReleases
-core/application.cpp:       https://github.com/AyuGram/AyuGramDesktop/releases
+ayu/utils/rc_manager.cpp:   https://update.ayugram.one/rc/current/desktop2
+ayu/ui/settings/settings_main.cpp: docs.ayugram.one / translate.ayugram.one
 ```
-
-IrisGram needs its own update server, or auto-update stays off. **Do not enable it until
-then** — otherwise the client downloads someone else's package.
 
 ## Merge problems found and fixed
 

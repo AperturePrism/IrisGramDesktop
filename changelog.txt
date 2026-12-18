@@ -1,3 +1,9 @@
+7.5.3 (19.12.26)
+
+- Automatic updates from the IrisGram GitHub releases feed.
+- Fix the Windows build running out of memory during compilation.
+- Many crash fixes and other bug fixes.
+
 7.5.2 (08.12.26)
 
 - Choose News channels by folders and hide channels from For You.

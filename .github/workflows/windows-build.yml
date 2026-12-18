@@ -17,6 +17,12 @@ on:
       - 'Telegram/SourceFiles/platform/mac/**'
       - 'Telegram/SourceFiles/platform/linux/**'
       - 'Telegram/configure.sh'
+  workflow_call:
+    inputs:
+      release:
+        description: 'Pack the update package and upload it for publishing.'
+        type: boolean
+        default: false
   pull_request:
     paths-ignore:
       - 'docs/**'
@@ -157,12 +163,44 @@ jobs:
             -D CMAKE_CONFIGURATION_TYPES=Debug ^
             -D CMAKE_COMPILE_WARNING_AS_ERROR=OFF ^
             -D CMAKE_MSVC_DEBUG_INFORMATION_FORMAT= ^
-            -D DESKTOP_APP_DISABLE_AUTOUPDATE=ON ^
+            -D DESKTOP_APP_DISABLE_AUTOUPDATE=OFF ^
             -D DESKTOP_APP_DISABLE_CRASH_REPORTS=ON ^
+            -D DESKTOP_APP_MSVC_MP_COUNT=2 ^
             -D TDESKTOP_API_ID=%TDESKTOP_API_ID% ^
             -D TDESKTOP_API_HASH=%TDESKTOP_API_HASH%
 
-          cmake --build ..\out --config Debug --parallel
+          cmake --build ..\out --config Debug --parallel 3
+
+      - name: Pack update.
+        if: inputs.release
+        shell: pwsh
+        env:
+          UPDATE_SIGNING_KEY: ${{ secrets.IRISGRAM_UPDATE_KEY }}
+        run: |
+          if (-not $env:UPDATE_SIGNING_KEY) {
+            Write-Error "IRISGRAM_UPDATE_KEY secret is missing."
+            exit 1
+          }
+          $out = Join-Path $env:TBUILD "$env:REPO_NAME\out\Debug"
+          $repo = Join-Path $env:TBUILD $env:REPO_NAME
+          $pack = Join-Path $env:RUNNER_TEMP "pack"
+          New-Item -ItemType Directory -Force -Path $pack | Out-Null
+          Set-Location $pack
+          $key = Join-Path $env:RUNNER_TEMP "irisgram-update-key.pem"
+          Set-Content -Path $key -Value ($env:UPDATE_SIGNING_KEY + "`n") -NoNewline -Encoding ascii
+          $version = ((Get-Content (Join-Path $repo "Telegram\build\version")) -match '^AppVersion\s+\d+')[0] -replace '^AppVersion\s+', ''
+          & (Join-Path $out "Packer.exe") -version $version -path (Join-Path $out "IrisGram.exe") -path (Join-Path $out "Updater.exe") -path (Join-Path $out "modules\x64\TelegramWidgetHelper.exe") -path (Join-Path $out "modules\x64\d3d\d3dcompiler_47.dll") -target win64 -channel stable -keys-loc (Join-Path $repo "Telegram\Resources\update") -local-key $key -local-key-id is-2026a
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Remove-Item $key
+
+      - name: Upload update artifact.
+        if: inputs.release
+        uses: actions/upload-artifact@v4
+        with:
+          name: IrisGram-Windows-update
+          path: ${{ runner.temp }}/pack/td-update-*
+          compression-level: 0
+          retention-days: 7
 
       - name: Move artifact.
         if: env.UPLOAD_ARTIFACT == 'true'
@@ -171,6 +209,7 @@ jobs:
           mkdir artifact
           move %OUT%\IrisGram.exe artifact\
           if exist %OUT%\Updater.exe move %OUT%\Updater.exe artifact\
+          if exist %OUT%\modules xcopy /E /I /Y %OUT%\modules artifact\modules >nul
 
       - name: Upload artifact.
         if: env.UPLOAD_ARTIFACT == 'true'

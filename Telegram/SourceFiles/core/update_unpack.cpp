@@ -38,8 +38,6 @@ void SetError(QString *error, const char *text) {
 
 #ifndef TDESKTOP_DISABLE_AUTOUPDATE
 
-constexpr auto kMaxUncompressedSize = 1024 * 1024 * 1024;
-
 #if !defined Q_OS_WIN || defined TDESKTOP_USE_PACKAGED
 struct LzmaDeleter {
 	void operator()(lzma_stream *stream) const {

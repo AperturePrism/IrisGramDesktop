@@ -321,7 +321,7 @@ LastCrashedWindow::LastCrashedWindow(
 , _launch(std::move(launch)) {
 	excludeReportUsername();
 
-#ifndef TDESKTOP_DISABLE_AUTOUPDATE
+#ifndef TDESKTOP_DISABLE_CRASH_REPORTS
 	const auto &settings = AyuSettings::getInstance();
 	if (!settings.crashReporting()) {
 #else

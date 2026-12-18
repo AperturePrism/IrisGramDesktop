@@ -312,7 +312,7 @@ void TestCompression() {
 #else // Q_OS_WIN && !TDESKTOP_USE_PACKAGED
 	constexpr auto kSizeOffset = 0;
 #endif // Q_OS_WIN && !TDESKTOP_USE_PACKAGED
-	for (const auto size : { qint32(0), qint32(-1), qint32(1024 * 1024 * 1024 + 1),
+	for (const auto size : { qint32(0), qint32(-1), qint32(kMaxUncompressedSize + 1),
 		qint32(plain.size() - 1), qint32(plain.size() + 1) }) {
 		auto payload = compressed;
 		memcpy(payload.data() + kSizeOffset, &size, sizeof(size));

@@ -1,0 +1,88 @@
+name: Release.
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  macos:
+    uses: ./.github/workflows/macos-build.yml
+    with:
+      release: true
+    secrets: inherit
+
+  windows:
+    uses: ./.github/workflows/windows-build.yml
+    with:
+      release: true
+    secrets: inherit
+
+  publish:
+    needs: [macos, windows]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout.
+        uses: actions/checkout@v4
+
+      - name: Download macOS update packages.
+        uses: actions/download-artifact@v4
+        with:
+          name: IrisGram-mac-update
+          path: update
+
+      - name: Download Windows update packages.
+        uses: actions/download-artifact@v4
+        with:
+          name: IrisGram-Windows-update
+          path: update
+
+      - name: Build update feed.
+        run: |
+          set -euo pipefail
+          VERSION=$(awk '/^AppVersion[[:space:]]/{print $2}' Telegram/build/version)
+          python3 - "$VERSION" <<'EOF'
+          import json, re, sys
+          version = sys.argv[1]
+
+          def entry(key, name):
+              return {key: {"stable": {
+                  "released": f"{version}: /{name}",
+                  "link": f"/{name}",
+              }}}
+
+          feed = {}
+          feed.update(entry("mac", f"td-update-mac-x64-{version}"))
+          feed.update(entry("armac", f"td-update-mac-arm-{version}"))
+          feed.update(entry("win64", f"td-update-win-x64-{version}"))
+          with open("update/current6", "w", encoding="utf-8") as f:
+              json.dump(feed, f, separators=(",", ":"))
+
+          changelog = open("changelog.txt", encoding="utf-8").read()
+          match = re.search(
+              r"^(\d+\.\d+(?:\.\d+)?) \([^)]*\)\n\n(.*?)(?=\n\n\d+\.\d+|\Z)",
+              changelog,
+              re.S | re.M)
+          notes = match.group(2).strip() if match else ""
+          with open("release-notes.md", "w", encoding="utf-8") as f:
+              f.write(notes + "\n")
+          EOF
+          ls -la update
+
+      - name: Publish release.
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          TAG="${GITHUB_REF_NAME}"
+          gh release create "$TAG" \
+            update/current6 \
+            update/td-update-mac-arm-* \
+            update/td-update-mac-x64-* \
+            update/td-update-win-x64-* \
+            --title "IrisGram $TAG" \
+            --notes-file release-notes.md

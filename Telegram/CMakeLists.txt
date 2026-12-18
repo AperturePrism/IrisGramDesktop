@@ -3584,7 +3584,7 @@ if ((NOT DESKTOP_APP_DISABLE_AUTOUPDATE OR APPLE) AND NOT build_macstore AND NOT
         )
     endif()
 
-    if (DESKTOP_APP_SPECIAL_TARGET)
+    if (DESKTOP_APP_SPECIAL_TARGET OR NOT DESKTOP_APP_DISABLE_AUTOUPDATE)
         add_executable(Packer)
         init_target(Packer)
 
@@ -3599,6 +3599,9 @@ if ((NOT DESKTOP_APP_DISABLE_AUTOUPDATE OR APPLE) AND NOT build_macstore AND NOT
         )
 
         target_include_directories(Packer PRIVATE ${src_loc})
+
+        # The v1 RSA keys live in DesktopPrivate, IrisGram signs v2 only.
+        target_compile_definitions(Packer PRIVATE PACKER_DISABLE_PRIVATE)
 
         target_link_libraries(Packer
         PRIVATE

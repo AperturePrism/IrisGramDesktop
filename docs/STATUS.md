@@ -123,18 +123,23 @@ CI 会在每次推送到 `sync/**` 时构建。第一次成功跑通后暴露的
 - 设置页（`ayu/ui/settings/`）
 - macOS 菜单与 tray
 
-### 3. 官方基础设施（有意保留）
+### 3. 更新与签名基础设施
 
-这些仍指向 AyuGram 的服务器：
+自动更新已经切换到 IrisGram 自己的 GitHub 发行版：
+
+- 更新源：`https://github.com/AperturePrism/IrisGramDesktop/releases/latest/download/current6`
+- 签名信任根与清单：`Telegram/Resources/update/`（IrisGram 自己的 Ed25519 根密钥和通道密钥）
+- 打包：CI 中构建的 `Packer`（macOS 生成 `td-update-mac-arm-*` / `td-update-mac-x64-*`，
+  Windows 生成 `td-update-win-x64-*`）
+- 发布：推送 `v*` tag 触发 `.github/workflows/release.yml`，需要仓库 secret
+  `IRISGRAM_UPDATE_KEY`（stable 通道的 Ed25519 私钥，绝不入库）
+
+仍指向 AyuGram 服务器的部分（待处理）：
 
 ```cpp
-storage/localstorage.cpp:  https://update.ayugram.one/
-core/update_checker.cpp:    https://t.me/AyuGramReleases
-core/application.cpp:       https://github.com/AyuGram/AyuGramDesktop/releases
+ayu/utils/rc_manager.cpp:   https://update.ayugram.one/rc/current/desktop2
+ayu/ui/settings/settings_main.cpp: docs.ayugram.one / translate.ayugram.one
 ```
-
-IrisGram 需要自己的更新服务器或关掉自动更新。在改之前，**不要开启自动更新**，
-否则会下载到别人的包。
 
 ## 已修复的合并问题
 

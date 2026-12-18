@@ -56,6 +56,15 @@ include(cmake/target_prepare_qrc.cmake)
 
 include(cmake/options.cmake)
 
+set(DESKTOP_APP_MSVC_MP_COUNT "" CACHE STRING "Limit the MSVC /MP compiler process count.")
+if (MSVC AND NOT DESKTOP_APP_MSVC_MP_COUNT STREQUAL "")
+    get_target_property(common_compile_options common_options INTERFACE_COMPILE_OPTIONS)
+    if (common_compile_options)
+        list(TRANSFORM common_compile_options REPLACE "^/MP$" "/MP${DESKTOP_APP_MSVC_MP_COUNT}")
+        set_target_properties(common_options PROPERTIES INTERFACE_COMPILE_OPTIONS "${common_compile_options}")
+    endif()
+endif()
+
 include(cmake/external/qt/package.cmake)
 
 set(desktop_app_skip_libs

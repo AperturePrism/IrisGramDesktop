@@ -97,7 +97,7 @@ To pull compile errors out of a run:
 
 ## Known limitations
 
-- **Auto-update is disabled.** The upstream update URLs still point at AyuGram's servers (`update.ayugram.one`, `t.me/AyuGramReleases`). Do not enable it until IrisGram has its own update infrastructure.
+- **Auto-update uses IrisGram's GitHub releases.** Clients read the feed at `https://github.com/AperturePrism/IrisGramDesktop/releases/latest/download/current6` and verify packages against IrisGram's own signing keys. Publishing a release needs the `IRISGRAM_UPDATE_KEY` repository secret and a `v*` tag; pushing the tag runs `.github/workflows/release.yml`, which builds both platforms, packs the update files and publishes the release with the `current6` feed.
 - **Naming inside the code is unchanged.** The `ayu/` directory, `ayu_*` symbols and `ayu_*` language keys keep their original names to keep upstream merges small. Only user-visible strings say IrisGram.
 
 Regenerate the icon set after a logo change:

@@ -71,7 +71,11 @@ struct Target {
 
 // The payload is the only envelope field without a tight structural cap,
 // this one matches the updater download limit.
-inline constexpr auto kMaxPayloadSize = quint32(256 * 1024 * 1024);
+inline constexpr auto kMaxPayloadSize = quint32(512 * 1024 * 1024);
+
+// WHY: IrisGram's stripped bundle exceeds 1 GB unpacked, while the size
+// header stays signed 32-bit.
+inline constexpr auto kMaxUncompressedSize = 1536 * 1024 * 1024;
 
 [[nodiscard]] constexpr quint64 MakeUpdateVersion(
 		quint32 base,

@@ -99,8 +99,11 @@ cmake --build out
 
 ## 已知限制
 
-- **自动更新已关闭。** 上游的更新地址仍指向 AyuGram 的服务器（`update.ayugram.one`、
-  `t.me/AyuGramReleases`）。在 IrisGram 有自己的更新服务之前，请勿开启。
+- **自动更新使用 IrisGram 自己的 GitHub 发行版。** 客户端从
+  `https://github.com/AperturePrism/IrisGramDesktop/releases/latest/download/current6`
+  读取更新源，并用 IrisGram 自己的签名密钥校验安装包。发布新版本需要仓库 secret
+  `IRISGRAM_UPDATE_KEY` 并推送 `v*` tag：`.github/workflows/release.yml` 会构建两个平台、
+  打包更新文件，并发布带 `current6` 源的 Release。
 - **代码内部命名未改。** `ayu/` 目录、`ayu_*` 符号和 `ayu_*` 语言键保留原名，以减小与上游合并的
   冲突面。只有用户可见的文案是 IrisGram。
 

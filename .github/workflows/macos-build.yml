@@ -19,6 +19,12 @@ on:
       - 'Telegram/SourceFiles/platform/win/**'
       - 'Telegram/SourceFiles/platform/linux/**'
       - 'Telegram/configure.bat'
+  workflow_call:
+    inputs:
+      release:
+        description: 'Pack the update package and upload it for publishing.'
+        type: boolean
+        default: false
   pull_request:
     paths-ignore:
       - 'docs/**'
@@ -174,7 +180,7 @@ jobs:
           -D CMAKE_COMPILE_WARNING_AS_ERROR=OFF \
           -D CMAKE_XCODE_ATTRIBUTE_CODE_SIGNING_ALLOWED=NO \
           -D CMAKE_EXPORT_COMPILE_COMMANDS=ON \
-          -D DESKTOP_APP_DISABLE_AUTOUPDATE=ON \
+          -D DESKTOP_APP_DISABLE_AUTOUPDATE=OFF \
           -D DESKTOP_APP_DISABLE_CRASH_REPORTS=ON \
           -D TDESKTOP_API_ID=$TDESKTOP_API_ID \
           -D TDESKTOP_API_HASH=$TDESKTOP_API_HASH \
@@ -207,6 +213,41 @@ jobs:
           strip -x "$APP/Contents/MacOS/$(basename "$APP" .app)"
           codesign --force --deep --sign - "$APP"
           du -sh "$APP"
+
+      - name: Pack update.
+        if: inputs.release
+        env:
+          UPDATE_SIGNING_KEY: ${{ secrets.IRISGRAM_UPDATE_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "$UPDATE_SIGNING_KEY" ]; then
+            echo "::error::IRISGRAM_UPDATE_KEY secret is missing."
+            exit 1
+          fi
+          OUT="$PWD/$REPO_NAME/out/$BUILD_CONFIG"
+          mkdir -p "$RUNNER_TEMP/pack"
+          cd "$RUNNER_TEMP/pack"
+          KEY="$RUNNER_TEMP/irisgram-update-key.pem"
+          printf '%s\n' "$UPDATE_SIGNING_KEY" > "$KEY"
+          chmod 600 "$KEY"
+          REPO="$OUT/../.."
+          VERSION=$(awk '/^AppVersion[[:space:]]/{print $2}' "$REPO/Telegram/build/version")
+          for ARCH in arm64 x86_64; do
+            "$OUT/Packer" -path "$OUT/artifact/IrisGram.app" -version "$VERSION" -channel stable \
+              -keys-loc "$REPO/Telegram/Resources/update" \
+              -arch "$ARCH" -target mac \
+              -local-key "$KEY" -local-key-id is-2026a
+          done
+          rm -f "$KEY"
+
+      - name: Upload update artifact.
+        if: inputs.release
+        uses: actions/upload-artifact@v4
+        with:
+          name: IrisGram-mac-update
+          path: ${{ runner.temp }}/pack/td-update-*
+          compression-level: 0
+          retention-days: 7
 
       - name: Upload artifact.
         if: env.UPLOAD_ARTIFACT == 'true'
