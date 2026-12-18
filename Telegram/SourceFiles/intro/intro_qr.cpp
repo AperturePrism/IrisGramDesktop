@@ -35,6 +35,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "styles/style_intro.h"
 
 // AyuGram includes
+#include "ayu/ui/ayu_logo.h"
 #include "main/main_domain.h"
 
 
@@ -581,10 +582,7 @@ QImage TelegramLogoImage() {
 	{
 		auto p = QPainter(&result);
 		auto hq = PainterHighQualityEnabler(p);
-		p.setBrush(QrActiveColor());
-		p.setPen(Qt::NoPen);
-		p.drawEllipse(QRect(QPoint(), size));
-		st::introQrPlane.paintInCenter(p, QRect(QPoint(), size));
+		p.drawImage(QRect(QPoint(), size), AyuAssets::currentAppLogo());
 	}
 	return result;
 }

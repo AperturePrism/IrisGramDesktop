@@ -69,6 +69,10 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include <QtGui/QClipboard>
 #include <QtWidgets/QTextEdit>
 
+// AyuGram includes
+#include "ayu/ui/ayu_logo.h"
+
+
 namespace {
 
 constexpr auto kSaveSettingsDelayedTimeout = crl::time(1000);
@@ -178,10 +182,6 @@ struct TopButtonMenuState {
 	return domain + queryPath;
 }
 
-[[nodiscard]] QColor ProxyQrActiveColor() {
-	return QColor(0x40, 0xA7, 0xE3);
-}
-
 [[nodiscard]] QImage ProxyQr(const Qr::Data &data, int pixel, int max = 0) {
 	Expects(data.size > 0);
 
@@ -208,10 +208,7 @@ struct TopButtonMenuState {
 	{
 		auto p = QPainter(&result);
 		auto hq = PainterHighQualityEnabler(p);
-		p.setBrush(ProxyQrActiveColor());
-		p.setPen(Qt::NoPen);
-		p.drawEllipse(QRect(QPoint(), size));
-		st::introQrPlane.paintInCenter(p, QRect(QPoint(), size));
+		p.drawImage(QRect(QPoint(), size), AyuAssets::currentAppLogo());
 	}
 	return result;
 }

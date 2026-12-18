@@ -87,4 +87,20 @@ SVG
   echo "  updated $(basename "$dir")"
 done
 
+# --- in-app app icons and logos ----------------------------------------------
+for dir in "$ROOT"/Telegram/Resources/art/ayu/*/; do
+  name="$(basename "$dir")"
+  sips -z 256 256 "$SRC" --out "$dir/app.png" >/dev/null
+  cp "$ART/icon256.ico" "$dir/app_icon.ico"
+  echo "  updated art/ayu/$name"
+done
+
+for icon in Chibi Chibi2 Win95; do
+  sips -z 256 256 "$SRC" --out "$ROOT/Telegram/Telegram/AppIcon-${icon}.icon/Assets/app.png" >/dev/null
+done
+
+sips -z 256 256 "$SRC" --out "$ART/logo_256.png" >/dev/null
+sips -z 256 256 "$SRC" --out "$ART/logo_256_no_margin.png" >/dev/null
+sips -z 1024 1024 "$SRC" --out "$ART/icon_round512@2x.png" >/dev/null
+
 echo "done"
