@@ -42,7 +42,7 @@ on:
       - 'Telegram/configure.bat'
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: MacOS-${{ github.ref }}
   # Do not cancel: the Libraries cache is only written when a run finishes, so
   # cancelling a run would throw away an hour of dependency compilation.
   cancel-in-progress: false

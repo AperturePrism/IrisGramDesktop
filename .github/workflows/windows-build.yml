@@ -38,7 +38,7 @@ on:
       - 'Telegram/configure.sh'
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: Windows-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -169,7 +169,9 @@ jobs:
             -D TDESKTOP_API_ID=%TDESKTOP_API_ID% ^
             -D TDESKTOP_API_HASH=%TDESKTOP_API_HASH%
 
-          cmake --build ..\out --config Debug --parallel 3
+          # Cap concurrent cl.exe processes: MSBuild nodes times /MP
+          # workers, otherwise the runner runs out of heap space.
+          cmake --build ..\out --config Debug --parallel 2
 
       - name: Pack update.
         if: inputs.release
