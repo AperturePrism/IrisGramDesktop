@@ -3527,7 +3527,8 @@ if (APPLE
     include(cmake/telegram_widget_helper.cmake)
 endif()
 
-if (NOT DESKTOP_APP_DISABLE_AUTOUPDATE AND NOT build_macstore AND NOT build_winstore)
+# WHY: macOS restarts (language switch, relaunch) always go through the Updater helper.
+if ((NOT DESKTOP_APP_DISABLE_AUTOUPDATE OR APPLE) AND NOT build_macstore AND NOT build_winstore)
     add_executable(Updater WIN32)
     init_non_host_target(Updater)
 

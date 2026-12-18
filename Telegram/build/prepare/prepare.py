@@ -1065,7 +1065,6 @@ depends:patches/libjxl.patch
     git clone -b v0.13.0 --recursive https://github.com/libjxl/libjxl.git
     cd libjxl
     git apply ../patches/libjxl.patch
-    git apply --check "$PREPARE_DIR/../patches/libjxl/skcms-universal.patch" && git apply "$PREPARE_DIR/../patches/libjxl/skcms-universal.patch" || true
     cd third_party
     cd brotli
     git checkout v1.2.1
@@ -1103,6 +1102,7 @@ release:
     cmake --build . --config Release
     cmake --install . --config Release
 mac:
+    git apply --check "$PREPARE_DIR/../patches/libjxl/skcms-universal.patch" && git apply "$PREPARE_DIR/../patches/libjxl/skcms-universal.patch" || true
     cmake . \\
         -D CMAKE_OSX_ARCHITECTURES="x86_64;arm64" \\
         -D CMAKE_INSTALL_PREFIX:STRING=$USED_PREFIX \\
@@ -1804,7 +1804,6 @@ stage('tg_owt', """
     cd tg_owt
     git checkout 3c0cd50d09e268004a9b83702692760da415e3e4
     git submodule update --init --recursive
-    git apply --check "$PREPARE_DIR/../patches/tg_owt/absl-nonnull-scoped-refptr.patch" && git apply "$PREPARE_DIR/../patches/tg_owt/absl-nonnull-scoped-refptr.patch" || true
 depends:cache_keys/opus
 win:
     SET MOZJPEG_PATH=$LIBS_DIR/mozjpeg
@@ -1827,6 +1826,7 @@ win:
 release:
     cmake --build out --config Release
 mac:
+    git apply --check "$PREPARE_DIR/../patches/tg_owt/absl-nonnull-scoped-refptr.patch" && git apply "$PREPARE_DIR/../patches/tg_owt/absl-nonnull-scoped-refptr.patch" || true
     MOZJPEG_PATH=$USED_PREFIX/include
     OPUS_PATH=$USED_PREFIX/include/opus
     LIBVPX_PATH=$USED_PREFIX/include
