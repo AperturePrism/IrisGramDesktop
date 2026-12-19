@@ -3208,7 +3208,9 @@ if (WIN32)
     # )
 
     if (DESKTOP_APP_WIN7_BASELINE)
-        target_link_libraries(Telegram PRIVATE desktop-app::win_directx_helper)
+        # QtNetwork's DNS lookup uses DnsQuery/DnsFree; WindowsApp.lib is off
+        # the link line, so link dnsapi.lib directly.
+        target_link_libraries(Telegram PRIVATE desktop-app::win_directx_helper dnsapi)
         # ANGLE loads d3dcompiler_47.dll from modules folder next to exe.
         if (build_win64)
             set(d3d_modules_subdir x64)
