@@ -62,6 +62,8 @@ if (MSVC AND NOT DESKTOP_APP_MSVC_MP_COUNT STREQUAL "")
     if (common_compile_options)
         if (DESKTOP_APP_MSVC_MP_COUNT STREQUAL "1")
             list(FILTER common_compile_options EXCLUDE REGEX "^/MP$")
+            # MSBuild batching would pass ~20 sources to one cl.exe.
+            set(CMAKE_VS_NO_COMPILE_BATCHING ON)
         else()
             list(TRANSFORM common_compile_options REPLACE "^/MP$" "/MP${DESKTOP_APP_MSVC_MP_COUNT}")
         endif()
