@@ -169,9 +169,8 @@ jobs:
             -D TDESKTOP_API_ID=%TDESKTOP_API_ID% ^
             -D TDESKTOP_API_HASH=%TDESKTOP_API_HASH%
 
-          # Drop /MP: the Telegram project compiles alone, so cl.exe runs
-          # one translation unit at a time and each one gets the runner's
-          # whole memory instead of racing other cl.exe processes.
+          rem MSVC_MP_COUNT=1 drops /MP: one cl.exe at a time, so the
+          rem heaviest translation units get the runner's whole memory.
           cmake --build ..\out --config Debug --parallel 2
 
       - name: Pack update.
