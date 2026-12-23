@@ -57,6 +57,15 @@ sync/v7.5.2   ← working branch: AyuGram + official v7.5.2 + IrisGram branding
 main          ← AyuGram baseline (7.2.9), kept for reference
 ```
 
+## Downloads
+
+Full builds are attached to every GitHub release, alongside the update packages:
+
+- `IrisGram-<version>-macOS.zip` — unzip to get `IrisGram.app`
+- `IrisGram-<version>-Windows.zip` — unzip and run `IrisGram.exe`
+
+Releases: <https://github.com/AperturePrism/IrisGramDesktop/releases>
+
 ## Building
 
 ### macOS
@@ -97,7 +106,7 @@ To pull compile errors out of a run:
 
 ## Known limitations
 
-- **Auto-update uses IrisGram's GitHub releases.** Clients read the feed at `https://github.com/AperturePrism/IrisGramDesktop/releases/latest/download/current6` and verify packages against IrisGram's own signing keys. Publishing a release needs the `IRISGRAM_UPDATE_KEY` repository secret and a `v*` tag; pushing the tag runs `.github/workflows/release.yml`, which builds both platforms, packs the update files and publishes the release with the `current6` feed.
+- **Auto-update uses IrisGram's GitHub releases.** Clients read the feed at `https://github.com/AperturePrism/IrisGramDesktop/releases/latest/download/current6` and verify packages against IrisGram's own signing keys. Publishing a release needs the `IRISGRAM_UPDATE_KEY` repository secret and a `v*` tag; pushing the tag runs `.github/workflows/release.yml`, which builds both platforms, packs the update files and publishes the release with the `current6` feed and the full app zips.
 - **Naming inside the code is unchanged.** The `ayu/` directory, `ayu_*` symbols and `ayu_*` language keys keep their original names to keep upstream merges small. Only user-visible strings say IrisGram.
 
 Regenerate the icon set after a logo change:

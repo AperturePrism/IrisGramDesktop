@@ -41,6 +41,24 @@ jobs:
           name: IrisGram-Windows-update
           path: update
 
+      - name: Download full app packages.
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          VERSION=$(awk '/^AppVersionStr[[:space:]]/{print $2}' Telegram/build/version)
+          mkdir -p app
+          artifacts=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?per_page=100")
+          fetch() {
+            local name="$1" out="$2" id
+            id=$(echo "$artifacts" | jq -r --arg n "$name" '.artifacts[] | select(.name == $n) | .id' | head -n1)
+            test -n "$id" && test "$id" != "null"
+            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "$out"
+          }
+          fetch IrisGram "app/IrisGram-${VERSION}-macOS.zip"
+          fetch IrisGram-Windows "app/IrisGram-${VERSION}-Windows.zip"
+          ls -la app
+
       - name: Build update feed.
         run: |
           set -euo pipefail
@@ -84,5 +102,7 @@ jobs:
             update/td-update-mac-arm-* \
             update/td-update-mac-x64-* \
             update/td-update-win-x64-* \
+            app/IrisGram-*-macOS.zip \
+            app/IrisGram-*-Windows.zip \
             --title "IrisGram $TAG" \
             --notes-file release-notes.md

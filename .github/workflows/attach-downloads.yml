@@ -1,0 +1,47 @@
+name: Attach downloads.
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag.'
+        required: true
+        type: string
+      run_id:
+        description: 'Run holding the IrisGram and IrisGram-Windows artifacts.'
+        required: true
+        type: string
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  attach:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download full app packages.
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+          RUN_ID: ${{ inputs.run_id }}
+        run: |
+          set -euo pipefail
+          VERSION="${TAG#v}"
+          mkdir -p app
+          artifacts=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/artifacts?per_page=100")
+          fetch() {
+            local name="$1" out="$2" id
+            id=$(echo "$artifacts" | jq -r --arg n "$name" '.artifacts[] | select(.name == $n) | .id' | head -n1)
+            test -n "$id" && test "$id" != "null"
+            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "$out"
+          }
+          fetch IrisGram "app/IrisGram-${VERSION}-macOS.zip"
+          fetch IrisGram-Windows "app/IrisGram-${VERSION}-Windows.zip"
+          ls -la app
+
+      - name: Upload to release.
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: gh release upload "$TAG" app/IrisGram-*.zip --clobber

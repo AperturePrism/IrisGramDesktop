@@ -132,7 +132,9 @@ CI 会在每次推送到 `sync/**` 时构建。第一次成功跑通后暴露的
 - 打包：CI 中构建的 `Packer`（macOS 生成 `td-update-mac-arm-*` / `td-update-mac-x64-*`，
   Windows 生成 `td-update-win-x64-*`）
 - 发布：推送 `v*` tag 触发 `.github/workflows/release.yml`，需要仓库 secret
-  `IRISGRAM_UPDATE_KEY`（stable 通道的 Ed25519 私钥，绝不入库）
+  `IRISGRAM_UPDATE_KEY`（stable 通道的 Ed25519 私钥，绝不入库）。Release 附带 `current6`
+  更新源、`td-update-*` 更新包，以及完整客户端 `IrisGram-<版本>-macOS.zip` /
+  `IrisGram-<版本>-Windows.zip`
 
 仍指向 AyuGram 服务器的部分（待处理）：
 

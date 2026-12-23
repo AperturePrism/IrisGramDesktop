@@ -57,6 +57,15 @@ sync/v7.5.2   ← 工作分支：AyuGram + 官方 v7.5.2 + IrisGram 品牌
 main          ← AyuGram 基线（7.2.9），保留作参考
 ```
 
+## 下载
+
+每个 GitHub Release 除了更新包，还附带完整客户端：
+
+- `IrisGram-<版本>-macOS.zip` — 解压即可得到 `IrisGram.app`
+- `IrisGram-<版本>-Windows.zip` — 解压后运行 `IrisGram.exe`
+
+发布页：<https://github.com/AperturePrism/IrisGramDesktop/releases>
+
 ## 构建
 
 ### macOS
@@ -103,7 +112,7 @@ cmake --build out
   `https://github.com/AperturePrism/IrisGramDesktop/releases/latest/download/current6`
   读取更新源，并用 IrisGram 自己的签名密钥校验安装包。发布新版本需要仓库 secret
   `IRISGRAM_UPDATE_KEY` 并推送 `v*` tag：`.github/workflows/release.yml` 会构建两个平台、
-  打包更新文件，并发布带 `current6` 源的 Release。
+  打包更新文件，并发布带 `current6` 源和完整客户端压缩包的 Release。
 - **代码内部命名未改。** `ayu/` 目录、`ayu_*` 符号和 `ayu_*` 语言键保留原名，以减小与上游合并的
   冲突面。只有用户可见的文案是 IrisGram。
 

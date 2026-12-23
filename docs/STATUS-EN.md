@@ -138,7 +138,9 @@ Auto-update now uses IrisGram's own GitHub releases:
 - Packing: the `Packer` target built in CI (macOS produces `td-update-mac-arm-*` /
   `td-update-mac-x64-*`, Windows produces `td-update-win-x64-*`)
 - Publishing: pushing a `v*` tag runs `.github/workflows/release.yml`, which needs the
-  `IRISGRAM_UPDATE_KEY` repository secret (the stable-channel Ed25519 private key, never committed)
+  `IRISGRAM_UPDATE_KEY` repository secret (the stable-channel Ed25519 private key, never committed).
+  Each release carries the `current6` feed, the `td-update-*` packages and the full client
+  zips (`IrisGram-<version>-macOS.zip`, `IrisGram-<version>-Windows.zip`)
 
 Still pointing at AyuGram's servers (pending):
 
