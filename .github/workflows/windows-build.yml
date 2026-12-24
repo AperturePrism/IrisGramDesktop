@@ -213,6 +213,11 @@ jobs:
           if exist %OUT%\Updater.exe move %OUT%\Updater.exe artifact\
           if exist %OUT%\modules xcopy /E /I /Y %OUT%\modules artifact\modules >nul
 
+      - name: Check Windows 7 imports.
+        if: env.UPLOAD_ARTIFACT == 'true'
+        run: |
+          python %TBUILD%\%REPO_NAME%\Telegram\build\check_win7_imports.py artifact\IrisGram.exe || echo ::warning::Windows 7 import check reported problems
+
       - name: Upload artifact.
         if: env.UPLOAD_ARTIFACT == 'true'
         uses: actions/upload-artifact@v4
