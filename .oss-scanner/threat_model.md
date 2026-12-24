@@ -117,7 +117,9 @@ demonstrated exploit.
 ## Anything to leave alone
 
 * Memory leaks. LeakSanitizer is off on purpose.
-* `api_id` and `api_hash` values in the source, which are public by design (`docs/api_credentials.md`).
+* `api_id` and `api_hash` values. Release builds take their own pair from CI secrets; the only values in the
+  source are the upstream TEST ONLY fallback in `Telegram/SourceFiles/config.h`, which are public by design
+  and limited by the server (`docs/api_credentials.md`).
 * Attacks by someone who already has the user's local account or files, including reading the profile folder of an
   account without a local passcode.
 * Bugs in the prebuilt libraries listed above, unless Telegram Desktop's use of them is the problem.
