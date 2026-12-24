@@ -175,15 +175,29 @@ jobs:
             echo "ARTIFACT_NAME=IrisGram" >> $GITHUB_ENV
           fi
 
+          # Keep the app's deployment target in step with the dependencies
+          # above; a newer runner SDK must not silently raise one of them.
+          TOOLCHAIN_STATE="../../Libraries/macos_toolchain.json"
+          DEPLOYMENT_TARGET=$(python3 -c "import json, os; p = '$TOOLCHAIN_STATE'; print(json.load(open(p))['deployment_target'] if os.path.isfile(p) else '')")
+          echo "Deployment target: ${DEPLOYMENT_TARGET:-SDK default}"
+          DEPLOY_FLAG=""
+          if [ -n "$DEPLOYMENT_TARGET" ]; then
+            DEPLOY_FLAG="-D CMAKE_OSX_DEPLOYMENT_TARGET=$DEPLOYMENT_TARGET"
+          fi
+
+          # Debug builds otherwise compile only the runner's own architecture.
           ./configure.sh \
           -D CMAKE_CONFIGURATION_TYPES=${{ env.BUILD_CONFIG }} \
           -D CMAKE_COMPILE_WARNING_AS_ERROR=OFF \
           -D CMAKE_XCODE_ATTRIBUTE_CODE_SIGNING_ALLOWED=NO \
+          -D CMAKE_XCODE_ATTRIBUTE_ONLY_ACTIVE_ARCH=NO \
+          -D CMAKE_OSX_ARCHITECTURES="x86_64;arm64" \
           -D CMAKE_EXPORT_COMPILE_COMMANDS=ON \
           -D DESKTOP_APP_DISABLE_AUTOUPDATE=OFF \
           -D DESKTOP_APP_DISABLE_CRASH_REPORTS=ON \
           -D TDESKTOP_API_ID=$TDESKTOP_API_ID \
           -D TDESKTOP_API_HASH=$TDESKTOP_API_HASH \
+          $DEPLOY_FLAG \
           $DEFINE
 
           DB=$(find ../out -name compile_commands.json | head -1)
@@ -213,6 +227,18 @@ jobs:
           strip -x "$APP/Contents/MacOS/$(basename "$APP" .app)"
           codesign --force --deep --sign - "$APP"
           du -sh "$APP"
+
+      - name: Verify universal binary.
+        if: env.UPLOAD_ARTIFACT == 'true'
+        run: |
+          APP=$(ls -d $REPO_NAME/out/$BUILD_CONFIG/artifact/*.app | head -1)
+          BIN="$APP/Contents/MacOS/$(basename "$APP" .app)"
+          ARCHS=$(lipo -archs "$BIN")
+          echo "Architectures: $ARCHS"
+          echo "Minimum system version: $(plutil -extract LSMinimumSystemVersion raw "$APP/Contents/Info.plist" 2>/dev/null || echo unknown)"
+          echo "$ARCHS" | grep -qw x86_64 || { echo "::error::x86_64 slice is missing"; exit 1; }
+          echo "$ARCHS" | grep -qw arm64 || { echo "::error::arm64 slice is missing"; exit 1; }
+          vtool -show-build "$BIN" | grep -E 'platform|minos|sdk' || true
 
       - name: Pack update.
         if: inputs.release
