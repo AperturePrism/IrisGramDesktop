@@ -48,6 +48,9 @@ CI credentials are stored as repository secrets:
   `CMAKE_OSX_ARCHITECTURES="x86_64;arm64"` and `CMAKE_XCODE_ATTRIBUTE_ONLY_ACTIVE_ARCH=NO`
   (Debug would otherwise compile only the runner's architecture); the `Verify universal binary.`
   step checks both slices with `lipo`.
+- CI artifacts carry the release bundle id `one.irisgram.IrisGram` (configure passes
+  `-D IRISGRAM_RELEASE_BUNDLE_ID=ON`); local Xcode Debug builds keep the
+  `one.irisgram.IrisGramDebug` suffix so notifications and test setups are unaffected.
 - The minimum system version follows the SDK the libraries were prepared with
   (`deployment_target` in `Libraries/macos_toolchain.json`), so the app and its dependencies stay
   in step instead of one silently being raised by a newer SDK.
@@ -59,10 +62,17 @@ CI credentials are stored as repository secrets:
 - `cancel-in-progress: false` — cancelling a run throws away the dependency cache.
 - The artifact is named `IrisGram`.
 - API credentials are read from the `TDESKTOP_API_ID` / `TDESKTOP_API_HASH` secrets.
+- Manual release: `workflow_dispatch` with `release=true` runs `Packer` after the build and
+  uploads the `IrisGram-mac-update` artifact (`td-update-mac-*`).
 
 Windows uses `.github/workflows/windows-build.yml`: `windows-latest` with MSVC 14.44 (Windows 7
-baseline retained), caching ThirdParty and Libraries the same way. Releases are triggered by `v*` tags
-through `.github/workflows/release.yml`; `attach-downloads.yml` attaches the full app zips.
+baseline retained), caching ThirdParty and Libraries the same way; `workflow_dispatch` also
+supports `release=true` (producing `IrisGram-Windows-update`), and `Check Windows 7 imports`
+only emits a warning instead of failing the build. Releases are triggered by `v*` tags
+through `.github/workflows/release.yml`; `attach-downloads.yml` attaches the full app zips and
+update packages to a release (`macos_run_id` / `windows_run_id` / `macos_update_run_id` /
+`windows_update_run_id` select the source runs, and the `current6` feed is rewritten when an
+update package is provided).
 
 Extracting compile errors from a run:
 
@@ -149,11 +159,14 @@ Auto-update now uses IrisGram's own GitHub releases:
 - Feed: `https://github.com/AperturePrism/IrisGramDesktop/releases/latest/download/current6`
 - Trust root and manifest: `Telegram/Resources/update/` (IrisGram's own Ed25519 root and channel keys)
 - Packing: the `Packer` target built in CI (macOS produces `td-update-mac-arm-*` /
-  `td-update-mac-x64-*`, Windows produces `td-update-win-x64-*`)
+  `td-update-mac-x64-*`, Windows produces `td-update-win-x64-*`). macOS packs the universal
+  `.app` twice with `-arch arm64` and `-arch x86_64`; `Packer` does not thin the binary, so
+  both packages contain the universal app and differ only in the target-arch marker.
 - Publishing: pushing a `v*` tag runs `.github/workflows/release.yml`, which needs the
   `IRISGRAM_UPDATE_KEY` repository secret (the stable-channel Ed25519 private key, never committed).
   Each release carries the `current6` feed, the `td-update-*` packages and the full client
-  zips (`IrisGram-<version>-macOS.zip`, `IrisGram-<version>-Windows.zip`)
+  zips (`IrisGram-<version>-macOS.zip`, `IrisGram-<version>-Windows.zip`). Builds can also be
+  triggered manually and their assets attached or overwritten through `attach-downloads.yml`.
 
 Still pointing at AyuGram's servers (pending):
 

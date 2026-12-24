@@ -45,6 +45,8 @@ AperturePrism 团队的 Telegram 桌面客户端，基于 AyuGram，已同步官
 - 产物是 **Intel + Apple Silicon 通用二进制**：configure 显式传
   `CMAKE_OSX_ARCHITECTURES="x86_64;arm64"` 与 `CMAKE_XCODE_ATTRIBUTE_ONLY_ACTIVE_ARCH=NO`
   （Debug 默认只编 runner 自身架构），构建后由 `Verify universal binary.` 步骤用 `lipo` 校验两个 slice。
+- CI 产物带正式 bundle id `one.irisgram.IrisGram`（configure 传 `-D IRISGRAM_RELEASE_BUNDLE_ID=ON`）；
+  本地 Xcode Debug 构建仍保留 `one.irisgram.IrisGramDebug` 后缀，避免影响现有通知与测试环境。
 - 最低系统版本跟随准备依赖时的 SDK（`Libraries/macos_toolchain.json` 的 `deployment_target`），
   应用与依赖库保持一致，避免新 SDK 悄悄抬高其中一方。
   实际下限按架构区分：Intel 切片为 **macOS 10.13**，Apple Silicon 切片为 **macOS 11.0**
@@ -54,10 +56,15 @@ AperturePrism 团队的 Telegram 桌面客户端，基于 AyuGram，已同步官
 - `cancel-in-progress: false` —— 取消 run 会丢掉已经编译好的依赖缓存。
 - 产物名 `IrisGram`，上传为 artifact。
 - API 凭据从仓库 secret 读取。
+- 手动发布：`workflow_dispatch` 传 `release=true` 会在构建后运行 `Packer`，生成
+  `IrisGram-mac-update` artifact（`td-update-mac-*`）。
 
 Windows 使用 `.github/workflows/windows-build.yml`：`windows-latest` + MSVC 14.44（保留 Windows 7 基线），
-同样缓存 ThirdParty 与 Libraries。发布由 `.github/workflows/release.yml` 在推送 `v*` tag 时触发；
-`attach-downloads.yml` 负责把完整客户端压缩包挂到 Release。
+同样缓存 ThirdParty 与 Libraries，`workflow_dispatch` 同样支持 `release=true`（生成
+`IrisGram-Windows-update`）；`Check Windows 7 imports` 仅输出警告、不阻断构建。
+发布由 `.github/workflows/release.yml` 在推送 `v*` tag 时触发；`attach-downloads.yml` 负责把完整客户端
+压缩包与更新包挂到 Release（可用 `macos_run_id` / `windows_run_id` /
+`macos_update_run_id` / `windows_update_run_id` 指定来源，并在提供更新包时重写 `current6`）。
 
 排查编译错误：
 
@@ -141,11 +148,13 @@ CI 会在每次推送到 `sync/**` 时构建。第一次成功跑通后暴露的
 - 更新源：`https://github.com/AperturePrism/IrisGramDesktop/releases/latest/download/current6`
 - 签名信任根与清单：`Telegram/Resources/update/`（IrisGram 自己的 Ed25519 根密钥和通道密钥）
 - 打包：CI 中构建的 `Packer`（macOS 生成 `td-update-mac-arm-*` / `td-update-mac-x64-*`，
-  Windows 生成 `td-update-win-x64-*`）
+  Windows 生成 `td-update-win-x64-*`）。macOS 从通用 `.app` 分别按 `-arch arm64` 与
+  `-arch x86_64` 打两次包；`Packer` 不会裁剪架构，两个更新包内都是通用二进制，仅目标架构标记不同。
 - 发布：推送 `v*` tag 触发 `.github/workflows/release.yml`，需要仓库 secret
   `IRISGRAM_UPDATE_KEY`（stable 通道的 Ed25519 私钥，绝不入库）。Release 附带 `current6`
   更新源、`td-update-*` 更新包，以及完整客户端 `IrisGram-<版本>-macOS.zip` /
-  `IrisGram-<版本>-Windows.zip`
+  `IrisGram-<版本>-Windows.zip`。也可以手动触发构建并用 `attach-downloads.yml`
+  重新挂载或覆盖 Release 资产。
 
 仍指向 AyuGram 服务器的部分（待处理）：
 
