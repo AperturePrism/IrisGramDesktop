@@ -216,7 +216,9 @@ jobs:
       - name: Check Windows 7 imports.
         if: env.UPLOAD_ARTIFACT == 'true'
         run: |
-          python %TBUILD%\%REPO_NAME%\Telegram\build\check_win7_imports.py artifact\IrisGram.exe || echo ::warning::Windows 7 import check reported problems
+          python %TBUILD%\%REPO_NAME%\Telegram\build\check_win7_imports.py artifact\IrisGram.exe
+          if errorlevel 1 echo ::warning::Windows 7 import check reported problems
+          exit /b 0
 
       - name: Upload artifact.
         if: env.UPLOAD_ARTIFACT == 'true'
