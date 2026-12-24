@@ -47,6 +47,9 @@ AperturePrism 团队的 Telegram 桌面客户端，基于 AyuGram，已同步官
   （Debug 默认只编 runner 自身架构），构建后由 `Verify universal binary.` 步骤用 `lipo` 校验两个 slice。
 - 最低系统版本跟随准备依赖时的 SDK（`Libraries/macos_toolchain.json` 的 `deployment_target`），
   应用与依赖库保持一致，避免新 SDK 悄悄抬高其中一方。
+  实际下限按架构区分：Intel 切片为 **macOS 10.13**，Apple Silicon 切片为 **macOS 11.0**
+  （Apple Silicon 平台本身的起点，链接器不会更低）。`Info.plist` 的 `LSMinimumSystemVersion` 取
+  10.13，由系统按切片各自的最低版本决定能否启动。
 - 依赖库走 `actions/cache`，key 基于 `prepare.py` 哈希，命中后跳过几十分钟的编译。
 - `cancel-in-progress: false` —— 取消 run 会丢掉已经编译好的依赖缓存。
 - 产物名 `IrisGram`，上传为 artifact。

@@ -51,6 +51,9 @@ CI credentials are stored as repository secrets:
 - The minimum system version follows the SDK the libraries were prepared with
   (`deployment_target` in `Libraries/macos_toolchain.json`), so the app and its dependencies stay
   in step instead of one silently being raised by a newer SDK.
+  The effective floor differs per slice: **macOS 10.13** for Intel, **macOS 11.0** for Apple
+  Silicon (the platform's own starting point, which the linker never goes below).
+  `LSMinimumSystemVersion` in `Info.plist` carries 10.13; the system decides launchability per slice.
 - Dependencies are cached with `actions/cache`, keyed on the hash of `prepare.py`. Once the
   cache is warm, the dependency stage is skipped.
 - `cancel-in-progress: false` — cancelling a run throws away the dependency cache.

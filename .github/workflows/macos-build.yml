@@ -238,7 +238,12 @@ jobs:
           echo "Minimum system version: $(plutil -extract LSMinimumSystemVersion raw "$APP/Contents/Info.plist" 2>/dev/null || echo unknown)"
           echo "$ARCHS" | grep -qw x86_64 || { echo "::error::x86_64 slice is missing"; exit 1; }
           echo "$ARCHS" | grep -qw arm64 || { echo "::error::arm64 slice is missing"; exit 1; }
-          vtool -show-build "$BIN" | grep -E 'platform|minos|sdk' || true
+          # Per-slice floors: arm64 uses LC_BUILD_VERSION (11.0 platform floor),
+          # x86_64 keeps LC_VERSION_MIN_MACOSX.
+          for arch in x86_64 arm64; do
+            echo "--- $arch"
+            vtool -show-build -arch "$arch" "$BIN" || true
+          done
 
       - name: Pack update.
         if: inputs.release
