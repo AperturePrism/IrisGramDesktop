@@ -8,9 +8,20 @@ on:
         required: true
         type: string
       run_id:
-        description: 'Run holding the IrisGram and IrisGram-Windows artifacts.'
-        required: true
+        description: 'Run holding both the IrisGram and IrisGram-Windows artifacts.'
+        required: false
         type: string
+        default: ''
+      macos_run_id:
+        description: 'Run holding only the IrisGram artifact (overrides run_id).'
+        required: false
+        type: string
+        default: ''
+      windows_run_id:
+        description: 'Run holding only the IrisGram-Windows artifact (overrides run_id).'
+        required: false
+        type: string
+        default: ''
 
 permissions:
   contents: write
@@ -25,19 +36,28 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.tag }}
           RUN_ID: ${{ inputs.run_id }}
+          MACOS_RUN_ID: ${{ inputs.macos_run_id }}
+          WINDOWS_RUN_ID: ${{ inputs.windows_run_id }}
         run: |
           set -euo pipefail
           VERSION="${TAG#v}"
           mkdir -p app
-          artifacts=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/artifacts?per_page=100")
           fetch() {
-            local name="$1" out="$2" id
+            local run_id="$1" name="$2" out="$3" artifacts id
+            artifacts=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run_id/artifacts?per_page=100")
             id=$(echo "$artifacts" | jq -r --arg n "$name" '.artifacts[] | select(.name == $n) | .id' | head -n1)
             test -n "$id" && test "$id" != "null"
             gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "$out"
           }
-          fetch IrisGram "app/IrisGram-${VERSION}-macOS.zip"
-          fetch IrisGram-Windows "app/IrisGram-${VERSION}-Windows.zip"
+          MAC_REF="${MACOS_RUN_ID:-$RUN_ID}"
+          WIN_REF="${WINDOWS_RUN_ID:-$RUN_ID}"
+          if [ -n "$MAC_REF" ]; then
+            fetch "$MAC_REF" IrisGram "app/IrisGram-${VERSION}-macOS.zip"
+          fi
+          if [ -n "$WIN_REF" ]; then
+            fetch "$WIN_REF" IrisGram-Windows "app/IrisGram-${VERSION}-Windows.zip"
+          fi
+          test -n "$(ls -A app)"
           ls -la app
 
       - name: Upload to release.
