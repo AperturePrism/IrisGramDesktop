@@ -1,7 +1,3 @@
 ## API credentials
 
-Official Telegram keys:
-
-API_ID `2040`
-
-API_HASH `b18441a1ff607e10a989891a5462e627`
+IrisGram does not ship Telegram API credentials. Obtain your own pair at <https://my.telegram.org> under **API development tools**, then pass them to `configure.sh` / `configure.bat` as `TDESKTOP_API_ID` and `TDESKTOP_API_HASH` (or set the matching environment variables when building with Docker).

@@ -8,7 +8,7 @@
 
 We keep AyuGram's feature set (ghost mode, anti-recall, message history, filters, translator, streamer mode, and more) while staying current with official Telegram Desktop so that upstream security fixes and platform changes land with a manageable merge.
 
-[ English | [简体中文](README-CN.md) ]
+English | [ 简体中文 ](README-CN.md)
 
 ## Features
 
@@ -32,7 +32,7 @@ Inherited from AyuGram:
 | Source conflicts | ✅ 91 resolved, 0 remaining |
 | Submodules | ✅ 39 initialized; `lib_ui` / `codegen` forks hosted on GitHub |
 | Rebrand | ✅ app name, bundle id, packaging metadata, UI strings |
-| macOS CI | ✅ building on `macos-15` |
+| macOS / Windows CI | ✅ building and publishing (macOS is a universal Intel + Apple Silicon binary) |
 | Feature regression testing | ⏳ in progress |
 
 This is a **work in progress**. Expect rough edges.

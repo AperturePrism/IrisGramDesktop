@@ -4,7 +4,7 @@ AperturePrism 团队的 Telegram 桌面客户端，基于 AyuGram，已同步官
 
 本文档记录上游同步、品牌改名与 CI 的进展。
 
-[ English | [简体中文](README-CN.md) ]
+[ English ](STATUS-EN.md) | 简体中文
 
 ## 当前状态
 
@@ -15,8 +15,8 @@ AperturePrism 团队的 Telegram 桌面客户端，基于 AyuGram，已同步官
 | 子模块 | ✅ 39 个已初始化；`lib_ui` / `codegen` 已推送到团队 GitHub |
 | 品牌改名 | ✅ 应用名、bundle id、打包元数据、界面文案 |
 | 图标 | ✅ 全部图标资源已用 IrisGram logo 重新生成 |
-| GitHub / CI | ✅ 三个仓库已建，macOS CI 已跑起来 |
-| 编译验证 | 🔄 CI 首次构建中（依赖库编译阶段） |
+| GitHub / CI | ✅ 三个仓库已建，macOS / Windows CI 与自动发布均已打通 |
+| 编译验证 | ✅ macOS（Intel + Apple Silicon 通用二进制）与 Windows 均构建成功并出包 |
 | 功能回归 | ⏳ 进行中 |
 
 这是一个**进行中的项目**，请预期会有粗糙的地方。
@@ -38,15 +38,23 @@ AperturePrism 团队的 Telegram 桌面客户端，基于 AyuGram，已同步官
 
 `.github/workflows/macos-build.yml`（基于官方 `mac.yml` 改造）：
 
-- runner 用 **`macos-15-intel`**（x86_64 + Xcode 16.4）。
-  arm64 镜像（`macos-15` / `macos-latest`）带的是 Xcode 26/27，其 clang 不再允许把
-  `_Nonnull` 标注用在非指针类型上，而 abseil 的 `absl_nonnull` 正是这么展开的 —— 于是
-  构建 `tg_owt` 时报 `nullability specifier '_Nonnull' cannot be applied to non-pointer type`。
-  上游在 arm64 上同样撞墙，这不是我们的合并引入的问题。
+- runner 用 **`macos-15`**（arm64 镜像）。较新的 Xcode 里 clang 不再允许把
+  `_Nonnull` 标注用在非指针类型上，而 abseil 的 `absl_nonnull` 正是这么展开的 —— 构建
+  `tg_owt` 会报 `nullability specifier '_Nonnull' cannot be applied to non-pointer type`。
+  `prepare.py` 现在会自动应用 `Telegram/build/patches/tg_owt/absl-nonnull-scoped-refptr.patch`。
+- 产物是 **Intel + Apple Silicon 通用二进制**：configure 显式传
+  `CMAKE_OSX_ARCHITECTURES="x86_64;arm64"` 与 `CMAKE_XCODE_ATTRIBUTE_ONLY_ACTIVE_ARCH=NO`
+  （Debug 默认只编 runner 自身架构），构建后由 `Verify universal binary.` 步骤用 `lipo` 校验两个 slice。
+- 最低系统版本跟随准备依赖时的 SDK（`Libraries/macos_toolchain.json` 的 `deployment_target`），
+  应用与依赖库保持一致，避免新 SDK 悄悄抬高其中一方。
 - 依赖库走 `actions/cache`，key 基于 `prepare.py` 哈希，命中后跳过几十分钟的编译。
 - `cancel-in-progress: false` —— 取消 run 会丢掉已经编译好的依赖缓存。
 - 产物名 `IrisGram`，上传为 artifact。
 - API 凭据从仓库 secret 读取。
+
+Windows 使用 `.github/workflows/windows-build.yml`：`windows-latest` + MSVC 14.44（保留 Windows 7 基线），
+同样缓存 ThirdParty 与 Libraries。发布由 `.github/workflows/release.yml` 在推送 `v*` tag 时触发；
+`attach-downloads.yml` 负责把完整客户端压缩包挂到 Release。
 
 排查编译错误：
 
@@ -61,10 +69,10 @@ AperturePrism 团队的 Telegram 桌面客户端，基于 AyuGram，已同步官
 1. **workflow 完全不被索引** —— `paths-ignore` 里的 `.github/**` 把 workflow 自己也过滤掉了。
    自引用规则 `!.github/workflows/mac.yml` 不足以救回来，去掉整条规则才生效。
 2. **"The job was not acquired by Runner of type hosted"** —— GitHub 托管的 macOS arm64
-   runner 容量紧张。换 `macos-15-intel` 后队列正常。
-3. **`_Nonnull` 报错** —— 见上，arm64 的新 Xcode 太严。已备好 patch：
+   runner 容量紧张，偶尔获取失败需要重跑；现在统一在 `macos-15` 上构建。
+3. **`_Nonnull` 报错** —— 见上，较新的 Xcode 太严。已备好 patch：
    `Telegram/build/patches/tg_owt/absl-nonnull-scoped-refptr.patch`，并在 `prepare.py`
-   的 `tg_owt` 阶段自动应用。Intel 镜像若也报这个错，patch 会直接生效。
+   的 `tg_owt` 阶段自动应用。
 4. **`brew update && brew upgrade` 卡住一小时** —— 上游照抄的步骤，在 Intel 镜像上极慢。
    已改为只装缺失的工具（镜像自带版本够用）。
 5. **`sed: /opt/homebrew/.../GNU.cmake: No such file or directory`** —— 上游硬编码了
@@ -138,9 +146,10 @@ CI 会在每次推送到 `sync/**` 时构建。第一次成功跑通后暴露的
 
 仍指向 AyuGram 服务器的部分（待处理）：
 
-```cpp
-ayu/utils/rc_manager.cpp:   https://update.ayugram.one/rc/current/desktop2
-ayu/ui/settings/settings_main.cpp: docs.ayugram.one / translate.ayugram.one
+```
+Telegram/SourceFiles/ayu/utils/rc_manager.cpp: https://update.ayugram.one/rc/current/desktop2
+Telegram/SourceFiles/ayu/ayu_lang.cpp: https://cdn.jsdelivr.net/gh/AyuGram/Languages@l10n_main/...
+Telegram/SourceFiles/ayu/ui/settings/settings_main.cpp: @ayugram / @ayugramchat、docs.ayugram.one / translate.ayugram.one
 ```
 
 ## 已修复的合并问题

@@ -4,6 +4,8 @@ AperturePrism's Telegram desktop client, based on AyuGram and synced to upstream
 
 This document tracks the state of the upstream sync, the rebrand, and the CI setup.
 
+English | [ 简体中文 ](STATUS.md)
+
 ## Status
 
 | Item | State |
@@ -13,8 +15,8 @@ This document tracks the state of the upstream sync, the rebrand, and the CI set
 | Submodules | ✅ 39 initialized; `lib_ui` / `codegen` forks hosted on GitHub |
 | Rebrand | ✅ app name, bundle id, packaging metadata, UI strings |
 | Icons | ✅ every icon asset regenerated from the IrisGram logo |
-| GitHub / CI | ✅ three repositories created, macOS CI running |
-| Compile verification | 🔄 CI building (dependency stage) |
+| GitHub / CI | ✅ three repositories created, macOS / Windows CI and releases working |
+| Compile verification | ✅ macOS (universal Intel + Apple Silicon binary) and Windows both build and publish |
 | Feature regression testing | ⏳ in progress |
 
 This is a **work in progress**. Expect rough edges.
@@ -38,17 +40,26 @@ CI credentials are stored as repository secrets:
 
 `.github/workflows/macos-build.yml` (adapted from the upstream `mac.yml`):
 
-- The runner is **`macos-15-intel`** (x86_64 with Xcode 16.4).
-  The arm64 images (`macos-15` / `macos-latest`) ship Xcode 26/27, whose clang no longer
-  allows `_Nonnull` on non-pointer types — and abseil's `absl_nonnull` expands to exactly
-  that. Building `tg_owt` then fails with
-  `nullability specifier '_Nonnull' cannot be applied to non-pointer type`.
-  Upstream hits the same wall on arm64; this is not something our merge introduced.
+- The runner is **`macos-15`** (arm64 image). Newer Xcode clang no longer accepts `_Nonnull` on
+  non-pointer types, and abseil's `absl_nonnull` expands to exactly that, breaking `tg_owt` with
+  `nullability specifier '_Nonnull' cannot be applied to non-pointer type`. `prepare.py` now
+  applies `Telegram/build/patches/tg_owt/absl-nonnull-scoped-refptr.patch` automatically.
+- The result is a **universal Intel + Apple Silicon binary**: configure passes
+  `CMAKE_OSX_ARCHITECTURES="x86_64;arm64"` and `CMAKE_XCODE_ATTRIBUTE_ONLY_ACTIVE_ARCH=NO`
+  (Debug would otherwise compile only the runner's architecture); the `Verify universal binary.`
+  step checks both slices with `lipo`.
+- The minimum system version follows the SDK the libraries were prepared with
+  (`deployment_target` in `Libraries/macos_toolchain.json`), so the app and its dependencies stay
+  in step instead of one silently being raised by a newer SDK.
 - Dependencies are cached with `actions/cache`, keyed on the hash of `prepare.py`. Once the
   cache is warm, the dependency stage is skipped.
-- `cancel-in-progress: false` — cancelling a run throws away an hour of dependency compilation.
+- `cancel-in-progress: false` — cancelling a run throws away the dependency cache.
 - The artifact is named `IrisGram`.
 - API credentials are read from the `TDESKTOP_API_ID` / `TDESKTOP_API_HASH` secrets.
+
+Windows uses `.github/workflows/windows-build.yml`: `windows-latest` with MSVC 14.44 (Windows 7
+baseline retained), caching ThirdParty and Libraries the same way. Releases are triggered by `v*` tags
+through `.github/workflows/release.yml`; `attach-downloads.yml` attaches the full app zips.
 
 Extracting compile errors from a run:
 
@@ -64,11 +75,10 @@ Extracting compile errors from a run:
    workflow file itself. A `!.github/workflows/mac.yml` re-include does not bring it back;
    the whole rule had to go.
 2. **"The job was not acquired by Runner of type hosted"** — GitHub's hosted macOS arm64
-   pool is capacity constrained. `macos-15-intel` queues normally.
-3. **`_Nonnull` compile error** — see above; the newer Xcode on arm64 is too strict. A
-   patch is ready at `Telegram/build/patches/tg_owt/absl-nonnull-scoped-refptr.patch` and
-   is applied automatically by the `tg_owt` stage in `prepare.py`, so it kicks in if the
-   Intel image hits the same wall.
+   pool is capacity constrained and occasionally fails to acquire; rerun it. Builds now run on `macos-15`.
+3. **`_Nonnull` compile error** — see above; newer Xcode is too strict. A patch is ready at
+   `Telegram/build/patches/tg_owt/absl-nonnull-scoped-refptr.patch` and is applied automatically
+   by the `tg_owt` stage in `prepare.py`.
 4. **`brew update && brew upgrade` taking over an hour** — copied verbatim from upstream,
    glacial on the Intel image. Now only the missing tools are installed; the image already
    ships usable versions.
@@ -144,9 +154,10 @@ Auto-update now uses IrisGram's own GitHub releases:
 
 Still pointing at AyuGram's servers (pending):
 
-```cpp
-ayu/utils/rc_manager.cpp:   https://update.ayugram.one/rc/current/desktop2
-ayu/ui/settings/settings_main.cpp: docs.ayugram.one / translate.ayugram.one
+```
+Telegram/SourceFiles/ayu/utils/rc_manager.cpp: https://update.ayugram.one/rc/current/desktop2
+Telegram/SourceFiles/ayu/ayu_lang.cpp: https://cdn.jsdelivr.net/gh/AyuGram/Languages@l10n_main/...
+Telegram/SourceFiles/ayu/ui/settings/settings_main.cpp: @ayugram / @ayugramchat, docs.ayugram.one / translate.ayugram.one
 ```
 
 ## Merge problems found and fixed

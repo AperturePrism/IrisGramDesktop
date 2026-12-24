@@ -8,7 +8,7 @@
 
 我们保留 AyuGram 的功能集（幽灵模式、防撤回、消息历史、过滤器、翻译、直播模式等），同时跟进官方上游，让安全修复和平台变更的同步成本可控。
 
-[ English | [简体中文](README-CN.md) ]
+[ English ](README.md) | 简体中文
 
 ## 功能
 
@@ -32,7 +32,7 @@
 | 源码冲突 | ✅ 91 个全部解决，0 个剩余 |
 | 子模块 | ✅ 39 个已初始化；`lib_ui` / `codegen` fork 已托管在 GitHub |
 | 品牌改名 | ✅ 应用名、bundle id、打包元数据、界面文案 |
-| macOS CI | ✅ 正在 `macos-15` 上构建 |
+| macOS / Windows CI | ✅ 均构建成功并出包（macOS 为 Intel + Apple Silicon 通用二进制） |
 | 功能回归测试 | ⏳ 进行中 |
 
 这是一个**进行中的项目**，请预期会有粗糙的地方。
