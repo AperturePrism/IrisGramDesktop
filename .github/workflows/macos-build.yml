@@ -25,6 +25,12 @@ on:
         description: 'Pack the update package and upload it for publishing.'
         type: boolean
         default: false
+  workflow_dispatch:
+    inputs:
+      release:
+        description: 'Pack the update package and upload it for publishing.'
+        type: boolean
+        default: false
   pull_request:
     paths-ignore:
       - 'docs/**'
@@ -192,6 +198,7 @@ jobs:
           -D CMAKE_XCODE_ATTRIBUTE_CODE_SIGNING_ALLOWED=NO \
           -D CMAKE_XCODE_ATTRIBUTE_ONLY_ACTIVE_ARCH=NO \
           -D CMAKE_OSX_ARCHITECTURES="x86_64;arm64" \
+          -D IRISGRAM_RELEASE_BUNDLE_ID=ON \
           -D CMAKE_EXPORT_COMPILE_COMMANDS=ON \
           -D DESKTOP_APP_DISABLE_AUTOUPDATE=OFF \
           -D DESKTOP_APP_DISABLE_CRASH_REPORTS=ON \

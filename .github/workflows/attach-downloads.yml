@@ -22,6 +22,16 @@ on:
         required: false
         type: string
         default: ''
+      macos_update_run_id:
+        description: 'Run holding the IrisGram-mac-update artifact.'
+        required: false
+        type: string
+        default: ''
+      windows_update_run_id:
+        description: 'Run holding the IrisGram-Windows-update artifact.'
+        required: false
+        type: string
+        default: ''
 
 permissions:
   contents: write
@@ -31,17 +41,22 @@ jobs:
   attach:
     runs-on: ubuntu-latest
     steps:
-      - name: Download full app packages.
+      - name: Checkout.
+        uses: actions/checkout@v4
+
+      - name: Download artifacts.
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.tag }}
           RUN_ID: ${{ inputs.run_id }}
           MACOS_RUN_ID: ${{ inputs.macos_run_id }}
           WINDOWS_RUN_ID: ${{ inputs.windows_run_id }}
+          MACOS_UPDATE_RUN_ID: ${{ inputs.macos_update_run_id }}
+          WINDOWS_UPDATE_RUN_ID: ${{ inputs.windows_update_run_id }}
         run: |
           set -euo pipefail
           VERSION="${TAG#v}"
-          mkdir -p app
+          mkdir -p app update
           fetch() {
             local run_id="$1" name="$2" out="$3" artifacts id
             artifacts=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run_id/artifacts?per_page=100")
@@ -57,11 +72,60 @@ jobs:
           if [ -n "$WIN_REF" ]; then
             fetch "$WIN_REF" IrisGram-Windows "app/IrisGram-${VERSION}-Windows.zip"
           fi
-          test -n "$(ls -A app)"
-          ls -la app
+          if [ -n "$MACOS_UPDATE_RUN_ID" ]; then
+            fetch "$MACOS_UPDATE_RUN_ID" IrisGram-mac-update "update/mac.zip"
+            unzip -q -o update/mac.zip -d update/mac
+            find update/mac -name 'td-update-mac-*' -exec cp {} update/ \;
+          fi
+          if [ -n "$WINDOWS_UPDATE_RUN_ID" ]; then
+            fetch "$WINDOWS_UPDATE_RUN_ID" IrisGram-Windows-update "update/win.zip"
+            unzip -q -o update/win.zip -d update/win
+            find update/win -name 'td-update-win-*' -exec cp {} update/ \;
+          fi
+          test -n "$(ls -A app)" || test -n "$(ls -A update)"
+          ls -la app update
+
+      - name: Build update feed.
+        if: inputs.macos_update_run_id != '' || inputs.windows_update_run_id != ''
+        run: |
+          set -euo pipefail
+          python3 - <<'EOF'
+          import json
+
+          version = None
+          with open("Telegram/build/version", encoding="utf-8") as f:
+              for line in f:
+                  if line.startswith("AppVersion "):
+                      version = line.split()[1]
+          if version is None:
+              raise SystemExit("AppVersion missing")
+
+          feed = {}
+          for key, name in (
+              ("mac", f"td-update-mac-x64-{version}"),
+              ("armac", f"td-update-mac-arm-{version}"),
+              ("win64", f"td-update-win-x64-{version}"),
+          ):
+              feed[key] = {"stable": {
+                  "released": f"{version}: /{name}",
+                  "link": f"/{name}",
+              }}
+          with open("update/current6", "w", encoding="utf-8") as f:
+              json.dump(feed, f, separators=(",", ":"))
+          EOF
+          cat update/current6
 
       - name: Upload to release.
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.tag }}
-        run: gh release upload "$TAG" app/IrisGram-*.zip --clobber -R "$GITHUB_REPOSITORY"
+        run: |
+          set -euo pipefail
+          files=()
+          for f in app/IrisGram-*.zip update/td-update-* update/current6; do
+            if [ -e "$f" ]; then
+              files+=("$f")
+            fi
+          done
+          test ${#files[@]} -gt 0
+          gh release upload "$TAG" "${files[@]}" --clobber -R "$GITHUB_REPOSITORY"

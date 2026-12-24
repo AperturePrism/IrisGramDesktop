@@ -23,6 +23,12 @@ on:
         description: 'Pack the update package and upload it for publishing.'
         type: boolean
         default: false
+  workflow_dispatch:
+    inputs:
+      release:
+        description: 'Pack the update package and upload it for publishing.'
+        type: boolean
+        default: false
   pull_request:
     paths-ignore:
       - 'docs/**'
