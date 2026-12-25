@@ -57,6 +57,7 @@ jobs:
           }
           fetch IrisGram "app/IrisGram-${VERSION}-macOS.zip"
           fetch IrisGram-Windows "app/IrisGram-${VERSION}-Windows.zip"
+          fetch IrisGram-Windows-Setup "app/IrisGram-${VERSION}-Windows-Setup.exe"
           ls -la app
 
       - name: Build update feed.
@@ -104,5 +105,6 @@ jobs:
             update/td-update-win-x64-* \
             app/IrisGram-*-macOS.zip \
             app/IrisGram-*-Windows.zip \
+            app/IrisGram-*-Windows-Setup.exe \
             --title "IrisGram $TAG" \
             --notes-file release-notes.md

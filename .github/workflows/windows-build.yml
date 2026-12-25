@@ -233,3 +233,36 @@ jobs:
           name: IrisGram-Windows
           path: artifact\
           retention-days: 7
+
+      - name: Pack installer.
+        if: env.UPLOAD_ARTIFACT == 'true'
+        shell: pwsh
+        run: |
+          choco install innosetup -y --no-progress
+          $iscc = @(
+            "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe",
+            "$env:ProgramFiles\Inno Setup 6\ISCC.exe"
+          ) | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $iscc) {
+            Write-Error "ISCC.exe not found."
+            exit 1
+          }
+          $repo = Join-Path $env:TBUILD $env:REPO_NAME
+          $stage = Join-Path $env:RUNNER_TEMP "setup-stage"
+          $output = Join-Path $env:RUNNER_TEMP "setup-out"
+          New-Item -ItemType Directory -Force -Path $stage, $output | Out-Null
+          Copy-Item -Path "artifact\*" -Destination $stage -Recurse -Force
+          $lines = Get-Content (Join-Path $repo "Telegram\build\version")
+          $appVersion = (($lines | Where-Object { $_ -match '^AppVersionStrSmall\s' }) -replace '^AppVersionStrSmall\s+', '').Trim()
+          $appVersionStr = (($lines | Where-Object { $_ -match '^AppVersionStr\s' }) -replace '^AppVersionStr\s+', '').Trim()
+          & $iscc "/dMyAppVersion=$appVersion" "/dMyAppVersionZero=$appVersionStr" "/dMyAppVersionFull=$appVersionStr" "/dReleasePath=$stage" "/dMyBuildTarget=win64" "/dMyOutputBaseFilename=IrisGram-$appVersion-Windows-Setup" (Join-Path $repo "Telegram\build\setup.iss")
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Copy-Item (Join-Path $stage "IrisGram-$appVersion-Windows-Setup.exe") $output
+
+      - name: Upload installer artifact.
+        if: env.UPLOAD_ARTIFACT == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: IrisGram-Windows-Setup
+          path: ${{ runner.temp }}/setup-out/IrisGram-*-Windows-Setup.exe
+          retention-days: 7

@@ -62,8 +62,11 @@ AperturePrism 团队的 Telegram 桌面客户端，基于 AyuGram，已同步官
 Windows 使用 `.github/workflows/windows-build.yml`：`windows-latest` + MSVC 14.44（保留 Windows 7 基线），
 同样缓存 ThirdParty 与 Libraries，`workflow_dispatch` 同样支持 `release=true`（生成
 `IrisGram-Windows-update`）；`Check Windows 7 imports` 仅输出警告、不阻断构建。
+构建出两份产物：`IrisGram-Windows`（便携压缩包，数据跟随 exe 所在目录）与
+`IrisGram-Windows-Setup`（用 Inno Setup 由 `Telegram/build/setup.iss` 编译的安装包，
+安装到 `%APPDATA%\IrisGram`，带开始菜单/桌面快捷方式与卸载项，数据也在该目录）。
 发布由 `.github/workflows/release.yml` 在推送 `v*` tag 时触发；`attach-downloads.yml` 负责把完整客户端
-压缩包与更新包挂到 Release（可用 `macos_run_id` / `windows_run_id` /
+压缩包、Windows 安装包与更新包挂到 Release（可用 `macos_run_id` / `windows_run_id` /
 `macos_update_run_id` / `windows_update_run_id` 指定来源，并在提供更新包时重写 `current6`）。
 
 排查编译错误：
@@ -153,7 +156,9 @@ CI 会在每次推送到 `sync/**` 时构建。第一次成功跑通后暴露的
 - 发布：推送 `v*` tag 触发 `.github/workflows/release.yml`，需要仓库 secret
   `IRISGRAM_UPDATE_KEY`（stable 通道的 Ed25519 私钥，绝不入库）。Release 附带 `current6`
   更新源、`td-update-*` 更新包，以及完整客户端 `IrisGram-<版本>-macOS.zip` /
-  `IrisGram-<版本>-Windows.zip`。也可以手动触发构建并用 `attach-downloads.yml`
+  `IrisGram-<版本>-Windows.zip` 与 Windows 安装包 `IrisGram-<版本>-Windows-Setup.exe`
+  （安装版数据在 `%APPDATA%\IrisGram`，便携版数据在 exe 旁；下载目录仍默认
+  `Downloads\IrisGram`）。也可以手动触发构建并用 `attach-downloads.yml`
   重新挂载或覆盖 Release 资产。
 
 仍指向 AyuGram 服务器的部分（待处理）：

@@ -68,11 +68,15 @@ CI credentials are stored as repository secrets:
 Windows uses `.github/workflows/windows-build.yml`: `windows-latest` with MSVC 14.44 (Windows 7
 baseline retained), caching ThirdParty and Libraries the same way; `workflow_dispatch` also
 supports `release=true` (producing `IrisGram-Windows-update`), and `Check Windows 7 imports`
-only emits a warning instead of failing the build. Releases are triggered by `v*` tags
-through `.github/workflows/release.yml`; `attach-downloads.yml` attaches the full app zips and
-update packages to a release (`macos_run_id` / `windows_run_id` / `macos_update_run_id` /
-`windows_update_run_id` select the source runs, and the `current6` feed is rewritten when an
-update package is provided).
+only emits a warning instead of failing the build. Each run produces two artifacts:
+`IrisGram-Windows` (portable zip, data stays next to the exe) and `IrisGram-Windows-Setup`
+(an Inno Setup installer compiled from `Telegram/build/setup.iss`; installs into
+`%APPDATA%\IrisGram` with Start menu/desktop shortcuts and an uninstall entry, data also lives
+there). Releases are triggered by `v*` tags
+through `.github/workflows/release.yml`; `attach-downloads.yml` attaches the full app zips, the
+Windows installer and update packages to a release (`macos_run_id` / `windows_run_id` /
+`macos_update_run_id` / `windows_update_run_id` select the source runs, and the `current6` feed
+is rewritten when an update package is provided).
 
 Extracting compile errors from a run:
 
@@ -164,8 +168,11 @@ Auto-update now uses IrisGram's own GitHub releases:
   both packages contain the universal app and differ only in the target-arch marker.
 - Publishing: pushing a `v*` tag runs `.github/workflows/release.yml`, which needs the
   `IRISGRAM_UPDATE_KEY` repository secret (the stable-channel Ed25519 private key, never committed).
-  Each release carries the `current6` feed, the `td-update-*` packages and the full client
-  zips (`IrisGram-<version>-macOS.zip`, `IrisGram-<version>-Windows.zip`). Builds can also be
+  Each release carries the `current6` feed, the `td-update-*` packages, the full client
+  zips (`IrisGram-<version>-macOS.zip`, `IrisGram-<version>-Windows.zip`) and the Windows
+  installer (`IrisGram-<version>-Windows-Setup.exe`; installed data lives in
+  `%APPDATA%\IrisGram`, portable data next to the exe, downloads still default to
+  `Downloads\IrisGram`). Builds can also be
   triggered manually and their assets attached or overwritten through `attach-downloads.yml`.
 
 Still pointing at AyuGram's servers (pending):

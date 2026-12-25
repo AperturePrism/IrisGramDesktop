@@ -64,6 +64,16 @@ jobs:
             test -n "$id" && test "$id" != "null"
             gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "$out"
           }
+          fetch_optional() {
+            local run_id="$1" name="$2" out="$3" artifacts id
+            artifacts=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run_id/artifacts?per_page=100")
+            id=$(echo "$artifacts" | jq -r --arg n "$name" '.artifacts[] | select(.name == $n) | .id' | head -n1)
+            if [ -n "$id" ] && [ "$id" != "null" ]; then
+              gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "$out"
+            else
+              echo "Artifact $name not found in run $run_id, skipping"
+            fi
+          }
           MAC_REF="${MACOS_RUN_ID:-$RUN_ID}"
           WIN_REF="${WINDOWS_RUN_ID:-$RUN_ID}"
           if [ -n "$MAC_REF" ]; then
@@ -71,6 +81,7 @@ jobs:
           fi
           if [ -n "$WIN_REF" ]; then
             fetch "$WIN_REF" IrisGram-Windows "app/IrisGram-${VERSION}-Windows.zip"
+            fetch_optional "$WIN_REF" IrisGram-Windows-Setup "app/IrisGram-${VERSION}-Windows-Setup.exe"
           fi
           if [ -n "$MACOS_UPDATE_RUN_ID" ]; then
             fetch "$MACOS_UPDATE_RUN_ID" IrisGram-mac-update "update/mac.zip"
@@ -122,7 +133,7 @@ jobs:
         run: |
           set -euo pipefail
           files=()
-          for f in app/IrisGram-*.zip update/td-update-* update/current6; do
+          for f in app/IrisGram-* update/td-update-* update/current6; do
             if [ -e "$f" ]; then
               files+=("$f")
             fi
