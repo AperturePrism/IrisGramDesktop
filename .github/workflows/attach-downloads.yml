@@ -81,7 +81,12 @@ jobs:
           fi
           if [ -n "$WIN_REF" ]; then
             fetch "$WIN_REF" IrisGram-Windows "app/IrisGram-${VERSION}-Windows.zip"
-            fetch_optional "$WIN_REF" IrisGram-Windows-Setup "app/IrisGram-${VERSION}-Windows-Setup.exe"
+            fetch_optional "$WIN_REF" IrisGram-Windows-Setup "app/setup.zip"
+            if [ -e app/setup.zip ]; then
+              unzip -q -o app/setup.zip -d app/setup
+              find app/setup -name 'IrisGram-*-Windows-Setup.exe' -exec cp {} "app/IrisGram-${VERSION}-Windows-Setup.exe" \;
+              rm -rf app/setup app/setup.zip
+            fi
           fi
           if [ -n "$MACOS_UPDATE_RUN_ID" ]; then
             fetch "$MACOS_UPDATE_RUN_ID" IrisGram-mac-update "update/mac.zip"
