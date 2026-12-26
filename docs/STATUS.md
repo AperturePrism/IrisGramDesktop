@@ -59,18 +59,21 @@ AperturePrism 团队的 Telegram 桌面客户端，基于 AyuGram，已同步官
 - **`libraries`** —— 只准备依赖。`prepare.py` **不再传 `skip-release`**：Release 配置的应用要链接
   依赖的 release 变体，只编 debug 的依赖树会让 Release 根本链不上。依赖树**先裁剪再写缓存**
   （此前顺序相反，缓存里留着全部源码，这是仓库缓存超限的主因）。
-- **`macos-build`** —— `matrix: [x86_64, arm64]`，两个架构**并行**编译，各自只编自己的架构，
-  产物打成 tar 上传（`upload-artifact` 会解符号链接、丢执行位，`.app` 活不过它）。
-- **`macos`** —— 合并两个半成品：`lipo -create` 出通用二进制，再遍历 bundle 里所有可执行文件校验
-  是否真的含 `x86_64` slice（漏进一个新 Mach-O 就会变成只跑 arm64，Intel Mac 全部打不开），
+- **`macos-build`** —— 日常 push 只编 **arm64**（runner 自己的架构）：GitHub 托管的 macOS arm64
+  runner 数量有限，两个 job 同时排会有一个拿不到 runner 而被取消。发版时两个架构**并行**编译，
+  各自只编自己的架构，产物打成 tar 上传（`upload-artifact` 会解符号链接、丢执行位，`.app` 活不过它）。
+- **`macos`** —— 只在发版时跑：合并两个半成品，`lipo -create` 出通用二进制，再遍历 bundle 里所有
+  可执行文件校验是否真的含 `x86_64` slice（漏进一个新 Mach-O 就会变成只跑 arm64，Intel Mac 全部打不开），
   随后用 `Packer` 按架构分别打包更新。
+
+所以**日常 CI 的 artifact 是 arm64 的**（快，一台 runner），**发布出去的包是通用二进制**。
 
 runner 用 **`macos-15`**（arm64 镜像）。较新的 Xcode 里 clang 不再允许把 `_Nonnull` 标注用在非指针
 类型上，而 abseil 的 `absl_nonnull` 正是这么展开的 —— 构建 `tg_owt` 会报
 `nullability specifier '_Nonnull' cannot be applied to non-pointer type`。
 `prepare.py` 现在会自动应用 `Telegram/build/patches/tg_owt/absl-nonnull-scoped-refptr.patch`。
 
-- 产物是 **Intel + Apple Silicon 通用二进制**，由 `lipo` 合并，最后由 `Verify universal binary.` 校验。
+- 发布产物是 **Intel + Apple Silicon 通用二进制**，由 `lipo` 合并，最后由 `Verify universal binary.` 校验。
 - CI 产物带正式 bundle id `one.irisgram.IrisGram`（configure 传 `-D IRISGRAM_RELEASE_BUNDLE_ID=ON`）；
   本地 Xcode Debug 构建仍保留 `one.irisgram.IrisGramDebug` 后缀，避免影响现有通知与测试环境。
 - 最低系统版本跟随准备依赖时的 SDK（`Libraries/macos_toolchain.json` 的 `deployment_target`），

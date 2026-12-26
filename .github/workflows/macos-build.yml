@@ -191,7 +191,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        arch: [x86_64, arm64]
+        # A daily build compiles the runner's own architecture only: the
+        # hosted macOS arm64 pool is small enough that two jobs at once
+        # leave one of them without a runner. A release builds both
+        # architectures, because that is what the update packages need.
+        arch: ${{ fromJSON(inputs.release && '["x86_64", "arm64"]' || '["arm64"]') }}
 
     env:
       UPLOAD_ARTIFACT: "true"
@@ -320,10 +324,28 @@ jobs:
           strip -x "$APP/Contents/MacOS/$(basename "$APP" .app)"
           du -sh "$APP"
 
+      # A daily build has no second half to merge, so it uploads the app as
+      # it is. A release uploads its half for the merging job.
+      - name: Move artifact.
+        if: env.UPLOAD_ARTIFACT == 'true' && !inputs.release
+        run: |
+          cd $REPO_NAME/out/${{ inputs.configuration || 'Debug' }}
+          mkdir -p artifact
+          mv IrisGram.app artifact/ 2>/dev/null || mv Telegram.app artifact/
+          mv Updater artifact/ 2>/dev/null || true
+
+      - name: Upload artifact.
+        if: env.UPLOAD_ARTIFACT == 'true' && !inputs.release
+        uses: actions/upload-artifact@v4
+        with:
+          name: IrisGram
+          path: ${{ env.REPO_NAME }}/out/${{ inputs.configuration || 'Debug' }}/artifact/
+          retention-days: 30
+
       # A tar, because upload-artifact resolves symlinks and drops the
       # executable bit, and an .app bundle survives neither.
       - name: Pack the half for transport.
-        if: env.UPLOAD_ARTIFACT == 'true'
+        if: env.UPLOAD_ARTIFACT == 'true' && inputs.release
         run: |
           cd $REPO_NAME/out/${{ inputs.configuration || 'Debug' }}
           if [ ! -e IrisGram.app ] && [ ! -e Telegram.app ]; then
@@ -346,6 +368,7 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         name: Upload the half.
+        if: env.UPLOAD_ARTIFACT == 'true' && inputs.release
         with:
           name: IrisGram-mac-build-${{ matrix.arch }}
           path: ${{ env.REPO_NAME }}/out/${{ inputs.configuration || 'Debug' }}/transport/mac-${{ matrix.arch }}.tar
@@ -354,6 +377,8 @@ jobs:
   macos:
     name: MacOS universal
     needs: macos-build
+    # Only a release has two halves to merge.
+    if: inputs.release
     runs-on: macos-15
 
     steps:

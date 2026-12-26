@@ -68,18 +68,22 @@ build) has three jobs:
   debug-only dependency tree leaves it with nothing to link. The tree is **pruned before it is
   cached**, not after — the previous order kept every source file in the cache, which is what
   pushed the repository past its cache limit.
-- **`macos-build`** runs `matrix: [x86_64, arm64]`: both architectures compile in parallel, each
-  building only its own slice, and each half is tarred for transport (`upload-artifact` resolves
-  symlinks and drops the executable bit, which an `.app` bundle does not survive).
-- **`macos`** merges the two halves with `lipo -create`, then walks every executable in the
-  bundle to confirm it really carries an `x86_64` slice (a new Mach-O left out of the list would
-  stay arm64-only and break every Intel Mac), and finally runs `Packer` per architecture.
+- **`macos-build`** compiles the runner's own architecture (**arm64**) for a daily push: the hosted
+  macOS arm64 pool is small enough that two jobs at once leave one of them without a runner. A
+  release compiles both architectures in parallel, each building only its own architecture, and
+  each half is tarred for transport (`upload-artifact` resolves symlinks and drops the executable
+  bit, which an `.app` bundle does not survive).
+- **`macos`** runs for a release only: it merges the two halves with `lipo -create`, walks every
+  executable in the bundle to confirm it really carries an `x86_64` slice (a new Mach-O left out
+  would stay arm64-only and break every Intel Mac), and then runs `Packer` per architecture.
+
+So the **daily artifact is arm64** (quick, one runner) while **the released package is universal**.
 
 - The runner is **`macos-15`** (arm64 image). Newer Xcode clang no longer accepts `_Nonnull` on
   non-pointer types, and abseil's `absl_nonnull` expands to exactly that, breaking `tg_owt` with
   `nullability specifier '_Nonnull' cannot be applied to non-pointer type`. `prepare.py` now
   applies `Telegram/build/patches/tg_owt/absl-nonnull-scoped-refptr.patch` automatically.
-- The result is a **universal Intel + Apple Silicon binary**, assembled by `lipo` and checked by
+- The released result is a **universal Intel + Apple Silicon binary**, assembled by `lipo` and checked by
   the `Verify universal binary.` step.
 - CI artifacts carry the release bundle id `one.irisgram.IrisGram` (configure passes
   `-D IRISGRAM_RELEASE_BUNDLE_ID=ON`); local Xcode Debug builds keep the
