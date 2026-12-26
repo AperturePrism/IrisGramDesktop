@@ -95,10 +95,13 @@ Windows 使用 `.github/workflows/windows-build.yml`：`windows-latest` + MSVC 1
 `IrisGram-Windows-Setup`（用 Inno Setup 由 `Telegram/build/setup.iss` 编译的安装包，
 安装到 `%APPDATA%\IrisGram`，带开始菜单/桌面快捷方式与卸载项，数据也在该目录）。
 
-`.github/workflows/tests.yml` 单独跑**无需显示器的单元测试**（`test_mtproto_aes`、
-`test_update_verify`、`test_export_formats`、`test_calls_broadcast`、`test_wallet_card_tint`、
-`test_wallet_phrase_shares`、`test_speech_model_rules`、`test_iv_editor_table_grid`、
-`test_stories_content`、`td_gram_test` 等），任何一个失败都会让 CI 变红。
+`.github/workflows/tests.yml` 在 **Windows** 上跑**无需显示器的单元测试**
+（`test_mtproto_aes`、`test_update_verify`、`test_update_unpack`、`test_export_formats`、
+`test_calls_broadcast`、`test_wallet_card_tint`、`test_wallet_phrase_shares`、
+`test_speech_model_rules`、`test_iv_editor_table_grid`、`test_stories_content`、
+`test_core_settings`、`test_text_contracts`、`td_gram_test`），任何一个失败都会让 CI 变红。
+放在 Windows 而不是 macOS 有两个原因：GitHub 托管的 macOS arm64 runner 数量有限，
+和构建抢不到；而 `test_core_settings` 与 `test_text_contracts` 本来就只在 Windows 上存在。
 
 发布由 `.github/workflows/release.yml` 在推送 `v*` tag 时触发，以 **Release** 配置构建
 （此前是 Debug，发布出去的产物根本不是发布版）；`attach-downloads.yml` 负责把完整客户端

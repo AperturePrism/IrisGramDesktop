@@ -112,11 +112,14 @@ Each run produces two artifacts:
 `%APPDATA%\IrisGram` with Start menu/desktop shortcuts and an uninstall entry, data also lives
 there).
 
-`.github/workflows/tests.yml` runs the **display-free unit tests** on their own
-(`test_mtproto_aes`, `test_update_verify`, `test_export_formats`, `test_calls_broadcast`,
-`test_wallet_card_tint`, `test_wallet_phrase_shares`, `test_speech_model_rules`,
-`test_iv_editor_table_grid`, `test_stories_content`, `td_gram_test`, …); any failure turns the
-run red.
+`.github/workflows/tests.yml` runs the **display-free unit tests** on **Windows**
+(`test_mtproto_aes`, `test_update_verify`, `test_update_unpack`, `test_export_formats`,
+`test_calls_broadcast`, `test_wallet_card_tint`, `test_wallet_phrase_shares`,
+`test_speech_model_rules`, `test_iv_editor_table_grid`, `test_stories_content`,
+`test_core_settings`, `test_text_contracts`, `td_gram_test`); any failure turns the
+run red. Windows rather than macOS for two reasons: the hosted macOS arm64 runner
+pool is small enough that a test run competes with the build for it, and
+`test_core_settings` and `test_text_contracts` only exist on Windows anyway.
 
 Releases are triggered by `v*` tags through `.github/workflows/release.yml`, which builds in the
 **Release** configuration (it used to build Debug, so the published artifacts were not release
