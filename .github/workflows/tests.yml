@@ -164,11 +164,12 @@ jobs:
       # time, because the generators do not all take several targets at once,
       # and it names the target that failed.
       - name: Build the test targets.
+        shell: bash
         run: |
-          cd %TBUILD%\%REPO_NAME%\Telegram
-          for TARGET in test_mtproto_aes test_update_verify test_update_unpack test_export_formats test_calls_broadcast test_wallet_card_tint test_wallet_phrase_shares test_speech_model_rules test_iv_editor_table_grid test_stories_content test_core_settings test_text_contracts td_gram_test; do
-            echo "=== building $TARGET"
-            cmake --build ..\out --config Debug --target %TARGET% || exit /b 1
+          cd "$TBUILD/$REPO_NAME/Telegram"
+          for target in test_mtproto_aes test_update_verify test_update_unpack test_export_formats test_calls_broadcast test_wallet_card_tint test_wallet_phrase_shares test_speech_model_rules test_iv_editor_table_grid test_stories_content test_core_settings test_text_contracts td_gram_test; do
+            echo "=== building $target"
+            cmake --build ../out --config Debug --target "$target" || exit 1
           done
 
       - name: Run the test targets.
