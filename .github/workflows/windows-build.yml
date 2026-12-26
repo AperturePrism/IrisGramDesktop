@@ -155,6 +155,11 @@ jobs:
       # the release variants of the dependencies, and a debug-only tree has
       # none of them.
       - name: Libraries.
+        env:
+          # dump_syms needs the ATL headers, which the runner image does not
+          # have. The tool is only used to upload crash symbols, and crash
+          # reports are disabled for these builds anyway.
+          SKIP_DUMPSYMS: "1"
         run: |
           set CARGO_INCREMENTAL=0
           %TBUILD%\%REPO_NAME%\Telegram\build\prepare\win.bat silent
