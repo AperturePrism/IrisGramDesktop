@@ -186,8 +186,8 @@ CI 会在每次推送到 `sync/**` 时构建。第一次成功跑通后暴露的
 - 更新源：`https://github.com/AperturePrism/IrisGramDesktop/releases/latest/download/current6`
 - 签名信任根与清单：`Telegram/Resources/update/`（IrisGram 自己的 Ed25519 根密钥和通道密钥）
 - 打包：CI 中构建的 `Packer`（macOS 生成 `td-update-mac-arm-*` / `td-update-mac-x64-*`，
-  Windows 生成 `td-update-win-x64-*`）。macOS 从通用 `.app` 分别按 `-arch arm64` 与
-  `-arch x86_64` 打两次包；`Packer` 不会裁剪架构，两个更新包内都是通用二进制，仅目标架构标记不同。
+  Windows 生成 `td-update-win-x64-*`）。macOS 从**分架构的瘦包**打两次：每个架构用自己那份
+  `IrisGram.<arch>.app`，因此更新包只含目标架构的二进制，不再像以前那样两个包内都是通用二进制。
 - 发布：推送 `v*` tag 触发 `.github/workflows/release.yml`，需要仓库 secret
   `IRISGRAM_UPDATE_KEY`（stable 通道的 Ed25519 私钥，绝不入库）。Release 附带 `current6`
   更新源、`td-update-*` 更新包，以及完整客户端 `IrisGram-<版本>-macOS.zip` /
@@ -195,14 +195,17 @@ CI 会在每次推送到 `sync/**` 时构建。第一次成功跑通后暴露的
   （安装版数据在 `%APPDATA%\IrisGram`，便携版数据在 exe 旁；下载目录仍默认
   `Downloads\IrisGram`）。也可以手动触发构建并用 `attach-downloads.yml`
   重新挂载或覆盖 Release 资产。
+- 签名：macOS 合并出通用二进制后签名（`lipo` 会改写二进制，先签会失效）。
+  配置了仓库 secret `MACOS_SIGN_IDENTITY` 时用该身份 + 硬运行时 + 时间戳签名，否则退化为
+  ad hoc 签名（本地可跑，未公证）。**目前还没有任何 Apple/Windows 证书 secret**，
+  因此发布出去的包是未公证的；补上证书只需加 secret，不必改 workflow。
 
-仍指向 AyuGram 服务器的部分（待处理）：
+原先指向 AyuGram 服务器的部分已全部处理（2026-12-27）：翻译与远程配置改由
+`AperturePrism/IrisGramResources` 提供，设置里的链接指向 IrisGram / AperturePrism 自有的资源，
+Windows 任务栏快捷方式路径也改成了 `IrisGram.lnk`。
 
-```
-Telegram/SourceFiles/ayu/utils/rc_manager.cpp: https://update.ayugram.one/rc/current/desktop2
-Telegram/SourceFiles/ayu/ayu_lang.cpp: https://cdn.jsdelivr.net/gh/AyuGram/Languages@l10n_main/...
-Telegram/SourceFiles/ayu/ui/settings/settings_main.cpp: @ayugram / @ayugramchat、docs.ayugram.one / translate.ayugram.one
-```
+仍然缺少的：**签名证书**。仓库里没有 Apple / Windows 证书 secret，macOS 目前是 ad hoc 签名、
+未公证。workflow 已经写好了有证书就用证书的分支，补 secret 即可生效。
 
 ## 已修复的合并问题
 

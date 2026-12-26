@@ -209,9 +209,9 @@ Auto-update now uses IrisGram's own GitHub releases:
 - Feed: `https://github.com/AperturePrism/IrisGramDesktop/releases/latest/download/current6`
 - Trust root and manifest: `Telegram/Resources/update/` (IrisGram's own Ed25519 root and channel keys)
 - Packing: the `Packer` target built in CI (macOS produces `td-update-mac-arm-*` /
-  `td-update-mac-x64-*`, Windows produces `td-update-win-x64-*`). macOS packs the universal
-  `.app` twice with `-arch arm64` and `-arch x86_64`; `Packer` does not thin the binary, so
-  both packages contain the universal app and differ only in the target-arch marker.
+  `td-update-mac-x64-*`, Windows produces `td-update-win-x64-*`). macOS packs each
+  **per-architecture thin bundle** separately, so an update package now carries only its own
+  architecture's binaries instead of the universal app in both.
 - Publishing: pushing a `v*` tag runs `.github/workflows/release.yml`, which needs the
   `IRISGRAM_UPDATE_KEY` repository secret (the stable-channel Ed25519 private key, never committed).
   Each release carries the `current6` feed, the `td-update-*` packages, the full client
@@ -220,14 +220,21 @@ Auto-update now uses IrisGram's own GitHub releases:
   `%APPDATA%\IrisGram`, portable data next to the exe, downloads still default to
   `Downloads\IrisGram`). Builds can also be
   triggered manually and their assets attached or overwritten through `attach-downloads.yml`.
+- Signing: the macOS app is signed after the two halves are merged, because `lipo` rewrites the
+  binaries and would invalidate an earlier signature. With the `MACOS_SIGN_IDENTITY` repository
+  secret set, the bundle is signed with that identity, the hardened runtime and a timestamp;
+  without it the bundle is signed ad hoc, which runs locally but is not notarised. **There is
+  no Apple or Windows certificate secret yet**, so released builds are unnotarised; adding the
+  secret is enough, the workflow needs no change.
 
-Still pointing at AyuGram's servers (pending):
+The parts that used to point at AyuGram's servers are all handled now (2026-12-27): the
+translations and the remote config come from `AperturePrism/IrisGramResources`, the settings links
+point at IrisGram / AperturePrism resources, and the Windows taskbar shortcut paths are
+`IrisGram.lnk`.
 
-```
-Telegram/SourceFiles/ayu/utils/rc_manager.cpp: https://update.ayugram.one/rc/current/desktop2
-Telegram/SourceFiles/ayu/ayu_lang.cpp: https://cdn.jsdelivr.net/gh/AyuGram/Languages@l10n_main/...
-Telegram/SourceFiles/ayu/ui/settings/settings_main.cpp: @ayugram / @ayugramchat, docs.ayugram.one / translate.ayugram.one
-```
+Still missing: **signing certificates**. The repository has no Apple / Windows certificate secret,
+so macOS is signed ad hoc and not notarised. The workflow already takes the certified path when a
+secret is present, so adding the secret is enough.
 
 ## Merge problems found and fixed
 
