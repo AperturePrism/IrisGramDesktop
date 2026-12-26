@@ -165,7 +165,7 @@ jobs:
       # use to the next run, and keeping them is what made this cache grow
       # past the repository limit.
       - name: Free up some disk space.
-        run: bash "$REPO_NAME/Telegram/build/prune_libraries.sh" Libraries local -name '*.a' -o -name '*.h' -o -name '*.hpp' -o -name '*.inc' -o -name '*.cmake' -o -name '*.pc' -o -path '*/include/*' -o -path '*/objects-*' -o -path '*/cache_keys/*' -o -path '*/patches/*' -o -perm +111
+        run: bash "$REPO_NAME/Telegram/build/prune_libraries.sh" Libraries local -name '*.a' -o -name '*.h' -o -name '*.hpp' -o -name '*.inc' -o -name '*.cmake' -o -name '*.pc' -o -path '*/include/*' -o -path '*/objects-*' -o -path '*/cache_keys/*' -o -path '*/patches/*' -o -name 'macos_toolchain.json' -o -perm +111
 
       - name: Save libraries cache.
         if: steps.cache-libs.outputs.cache-hit != 'true'
@@ -269,7 +269,7 @@ jobs:
           restore-keys: ${{ runner.OS }}-irisgram-libs-${{ env.MACOS_TOOLCHAIN_KEY }}-
 
       - name: Free up some disk space.
-        run: bash "$REPO_NAME/Telegram/build/prune_libraries.sh" Libraries local -name '*.a' -o -name '*.h' -o -name '*.hpp' -o -name '*.inc' -o -name '*.cmake' -o -name '*.pc' -o -path '*/include/*' -o -path '*/objects-*' -o -path '*/cache_keys/*' -o -path '*/patches/*' -o -perm +111
+        run: bash "$REPO_NAME/Telegram/build/prune_libraries.sh" Libraries local -name '*.a' -o -name '*.h' -o -name '*.hpp' -o -name '*.inc' -o -name '*.cmake' -o -name '*.pc' -o -path '*/include/*' -o -path '*/objects-*' -o -path '*/cache_keys/*' -o -path '*/patches/*' -o -name 'macos_toolchain.json' -o -perm +111
 
       - name: IrisGram build.
         if: env.ONLY_CACHE == 'false'
