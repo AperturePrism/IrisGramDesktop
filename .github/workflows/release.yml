@@ -14,12 +14,14 @@ jobs:
     uses: ./.github/workflows/macos-build.yml
     with:
       release: true
+      configuration: 'Release'
     secrets: inherit
 
   windows:
     uses: ./.github/workflows/windows-build.yml
     with:
       release: true
+      configuration: 'Release'
     secrets: inherit
 
   publish:

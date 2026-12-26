@@ -28,26 +28,59 @@ This is a **work in progress**. Expect rough edges.
 | `AperturePrism/IrisGramDesktop` | Main repository | `sync/v7.5.2` |
 | `AperturePrism/irisgram-lib_ui` | `lib_ui` fork (upstream + AyuGram changes) | `sync/v7.5.2` |
 | `AperturePrism/irisgram-codegen` | `codegen` fork (upstream + AyuGram changes) | `sync/v7.5.2` |
+| `AperturePrism/IrisGramResources` | Runtime resources: interface translations and remote config | `main` |
+| `AperturePrism/IrisGramAndroid` | Android fork | `main` |
 
-All three are public, as required by the GPL.
+All of them are public, as required by the GPL.
 
 CI credentials are stored as repository secrets:
 
 - `TDESKTOP_API_ID`
 - `TDESKTOP_API_HASH`
 
+## Runtime resources
+
+The app no longer asks the AyuGram / exteraGram servers for anything: it reads its own
+`AperturePrism/IrisGramResources` instead.
+
+- **Interface translations**: `values/langs/<lang>/Shared.json`. The client prefixes every key
+  with `ayu_` and overwrites the matching `lang.strings` entry, so a translation that
+  contradicts the client's own English silently replaces it. Every file in the repository is
+  therefore checked against `lang.strings`: a value is kept only when, after the runtime's
+  placeholder conversion (`%1$d` → `{count}`, `%2$s` → `{item2}`, …) and the brand substitution
+  (`AyuGram` → `IrisGram`, `Radolyn Labs` → `AperturePrism`), it still reproduces the client's
+  English. A key that cannot be reconciled is left out of the file, so the client falls back to
+  its own English instead of a stale or mis-branded translation.
+- **Remote config (RC)**: `rc/desktop2.json`, holding the extera badge rosters (developers,
+  official channels, supporters, custom badges) and the donation details. The client polls it
+  hourly and falls back to `raw.githubusercontent.com` when the CDN is unreachable.
+
+The files must be regenerated and re-checked whenever `lang.strings` changes, or the two sides
+drift apart again.
+
 ## CI
 
-`.github/workflows/macos-build.yml` (adapted from the upstream `mac.yml`):
+`.github/workflows/macos-build.yml` (adapted from the upstream `canary.yml` per-architecture
+build) has three jobs:
+
+- **`libraries`** prepares the dependencies only. `prepare.py` is **no longer called with
+  `skip-release`**: a Release app links against the release variants of the dependencies, and a
+  debug-only dependency tree leaves it with nothing to link. The tree is **pruned before it is
+  cached**, not after — the previous order kept every source file in the cache, which is what
+  pushed the repository past its cache limit.
+- **`macos-build`** runs `matrix: [x86_64, arm64]`: both architectures compile in parallel, each
+  building only its own slice, and each half is tarred for transport (`upload-artifact` resolves
+  symlinks and drops the executable bit, which an `.app` bundle does not survive).
+- **`macos`** merges the two halves with `lipo -create`, then walks every executable in the
+  bundle to confirm it really carries an `x86_64` slice (a new Mach-O left out of the list would
+  stay arm64-only and break every Intel Mac), and finally runs `Packer` per architecture.
 
 - The runner is **`macos-15`** (arm64 image). Newer Xcode clang no longer accepts `_Nonnull` on
   non-pointer types, and abseil's `absl_nonnull` expands to exactly that, breaking `tg_owt` with
   `nullability specifier '_Nonnull' cannot be applied to non-pointer type`. `prepare.py` now
   applies `Telegram/build/patches/tg_owt/absl-nonnull-scoped-refptr.patch` automatically.
-- The result is a **universal Intel + Apple Silicon binary**: configure passes
-  `CMAKE_OSX_ARCHITECTURES="x86_64;arm64"` and `CMAKE_XCODE_ATTRIBUTE_ONLY_ACTIVE_ARCH=NO`
-  (Debug would otherwise compile only the runner's architecture); the `Verify universal binary.`
-  step checks both slices with `lipo`.
+- The result is a **universal Intel + Apple Silicon binary**, assembled by `lipo` and checked by
+  the `Verify universal binary.` step.
 - CI artifacts carry the release bundle id `one.irisgram.IrisGram` (configure passes
   `-D IRISGRAM_RELEASE_BUNDLE_ID=ON`); local Xcode Debug builds keep the
   `one.irisgram.IrisGramDebug` suffix so notifications and test setups are unaffected.
@@ -57,26 +90,39 @@ CI credentials are stored as repository secrets:
   The effective floor differs per slice: **macOS 10.13** for Intel, **macOS 11.0** for Apple
   Silicon (the platform's own starting point, which the linker never goes below).
   `LSMinimumSystemVersion` in `Info.plist` carries 10.13; the system decides launchability per slice.
-- Dependencies are cached with `actions/cache`, keyed on the hash of `prepare.py`. Once the
-  cache is warm, the dependency stage is skipped.
-- `cancel-in-progress: false` — cancelling a run throws away the dependency cache.
-- The artifact is named `IrisGram`.
+- Dependencies are cached with `actions/cache`, keyed on the toolchain fingerprint and the hash
+  of `prepare.py`. Once the cache is warm, the dependency stage is skipped.
+- `cancel-in-progress: true` — a new push supersedes the running one; the dependency cache is
+  written by the `libraries` job before the build starts, so a cancelled run does not waste the
+  dependencies it already compiled.
+- The artifact is named `IrisGram` and is kept for 30 days.
 - API credentials are read from the `TDESKTOP_API_ID` / `TDESKTOP_API_HASH` secrets.
 - Manual release: `workflow_dispatch` with `release=true` runs `Packer` after the build and
   uploads the `IrisGram-mac-update` artifact (`td-update-mac-*`).
 
 Windows uses `.github/workflows/windows-build.yml`: `windows-latest` with MSVC 14.44 (Windows 7
-baseline retained), caching ThirdParty and Libraries the same way; `workflow_dispatch` also
-supports `release=true` (producing `IrisGram-Windows-update`), and `Check Windows 7 imports`
-only emits a warning instead of failing the build. Each run produces two artifacts:
+baseline retained), caching ThirdParty and Libraries the same way (pruned before caching);
+`workflow_dispatch` also supports `release=true` (producing `IrisGram-Windows-update`).
+`Check Windows 7 imports` is now a **real gate**: both the checker and the Win7 export table
+come from the `qt6_windows7` clone that `prepare.py` already made at the pinned revision, so
+nothing is downloaded (that download used to fail with a 503), and a finding fails the build.
+Each run produces two artifacts:
 `IrisGram-Windows` (portable zip, data stays next to the exe) and `IrisGram-Windows-Setup`
 (an Inno Setup installer compiled from `Telegram/build/setup.iss`; installs into
 `%APPDATA%\IrisGram` with Start menu/desktop shortcuts and an uninstall entry, data also lives
-there). Releases are triggered by `v*` tags
-through `.github/workflows/release.yml`; `attach-downloads.yml` attaches the full app zips, the
-Windows installer and update packages to a release (`macos_run_id` / `windows_run_id` /
-`macos_update_run_id` / `windows_update_run_id` select the source runs, and the `current6` feed
-is rewritten when an update package is provided).
+there).
+
+`.github/workflows/tests.yml` runs the **display-free unit tests** on their own
+(`test_mtproto_aes`, `test_update_verify`, `test_export_formats`, `test_calls_broadcast`,
+`test_wallet_card_tint`, `test_wallet_phrase_shares`, `test_speech_model_rules`,
+`test_iv_editor_table_grid`, `test_stories_content`, `td_gram_test`, …); any failure turns the
+run red.
+
+Releases are triggered by `v*` tags through `.github/workflows/release.yml`, which builds in the
+**Release** configuration (it used to build Debug, so the published artifacts were not release
+builds at all); `attach-downloads.yml` attaches the full app zips, the Windows installer and
+update packages to a release. The source run is now resolved from the tag automatically, and
+can still be given by hand.
 
 Extracting compile errors from a run:
 

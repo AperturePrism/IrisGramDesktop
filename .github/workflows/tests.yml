@@ -1,0 +1,202 @@
+name: Tests.
+
+on:
+  push:
+    branches:
+      - 'sync/**'
+      - 'main'
+    paths-ignore:
+      - 'docs/**'
+      - '**.md'
+      - 'changelog.txt'
+      - 'LEGAL'
+      - 'LICENSE'
+      - 'lib/xdg/**'
+      - 'snap/**'
+      - 'Telegram/build/docker/**'
+      - 'Telegram/Resources/uwp/**'
+      - 'Telegram/Resources/winrc/**'
+      - 'Telegram/SourceFiles/platform/mac/**'
+      - 'Telegram/SourceFiles/platform/linux/**'
+      - 'Telegram/configure.bat'
+  workflow_call:
+  workflow_dispatch:
+  pull_request:
+    paths-ignore:
+      - 'docs/**'
+      - '**.md'
+      - 'changelog.txt'
+      - 'LEGAL'
+      - 'LICENSE'
+      - 'lib/xdg/**'
+      - 'snap/**'
+      - 'Telegram/build/docker/**'
+      - 'Telegram/Resources/uwp/**'
+      - 'Telegram/Resources/winrc/**'
+      - 'Telegram/SourceFiles/platform/mac/**'
+      - 'Telegram/SourceFiles/platform/linux/**'
+      - 'Telegram/configure.bat'
+
+concurrency:
+  group: Tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    name: Tests
+    runs-on: macos-15
+
+    env:
+      PREPARE_PATH: "Telegram/build/prepare/prepare.py"
+
+    steps:
+      - name: Get repository name.
+        run: echo "REPO_NAME=${GITHUB_REPOSITORY##*/}" >> $GITHUB_ENV
+
+      - name: Clone.
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          path: ${{ env.REPO_NAME }}
+
+      - name: First set up.
+        # The runner image already ships every tool the build needs. Asking
+        # brew to install them anyway makes it upgrade meson's dependency
+        # chain (readline, sqlite, xz, cmake) from source, which blows past
+        # any reasonable time limit. Only install what is actually missing.
+        timeout-minutes: 20
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+          HOMEBREW_NO_INSTALL_CLEANUP: "1"
+        run: |
+          sudo chown -R `whoami`:admin /usr/local/share
+
+          missing=()
+          for tool in automake meson nasm ninja pkg-config; do
+            command -v "$tool" >/dev/null || missing+=("$tool")
+          done
+          command -v glibtool >/dev/null || missing+=(libtool)
+          if [ ${#missing[@]} -gt 0 ]; then
+            echo "installing: ${missing[*]}"
+            brew install "${missing[@]}"
+          else
+            echo "all build tools already present"
+          fi
+
+          if command -v glibtool >/dev/null; then
+            echo "LIBTOOL=$(command -v glibtool)" >> "$GITHUB_ENV"
+            echo "ACLOCAL_PATH=$(brew --prefix)/share/aclocal" >> "$GITHUB_ENV"
+          fi
+
+          sudo mdutil -a -i off || echo "mdutil failed, continuing"
+
+          sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
+
+          for prefix in /opt/homebrew /usr/local; do
+            if [ -f "$prefix/share/cmake/Modules/Compiler/GNU.cmake" ]; then
+              sudo sed -i '' '/CMAKE_${lang}_FLAGS_DEBUG_INIT/s/ -g//' "$prefix/share/cmake/Modules/Compiler/GNU.cmake"
+            fi
+          done
+
+      - name: Record macOS toolchain.
+        run: |
+          SDKROOT=$(xcrun --sdk macosx --show-sdk-path)
+          MACOSX_DEPLOYMENT_TARGET=$(/usr/libexec/PlistBuddy -c 'Print :SupportedTargets:macosx:MinimumDeploymentTarget' "$SDKROOT/SDKSettings.plist")
+          {
+            echo "SDKROOT=$SDKROOT"
+            echo "MACOSX_DEPLOYMENT_TARGET=$MACOSX_DEPLOYMENT_TARGET"
+          } >> "$GITHUB_ENV"
+          {
+            xcodebuild -version
+            xcrun clang --version
+            xcrun swiftc --version
+            plutil -convert xml1 -o - "$SDKROOT/SDKSettings.plist"
+            echo "MACOSX_DEPLOYMENT_TARGET=$MACOSX_DEPLOYMENT_TARGET"
+          } > MACOS_TOOLCHAIN.txt
+          echo "MACOS_TOOLCHAIN_KEY=$(shasum -a 256 MACOS_TOOLCHAIN.txt | awk '{ print $1 }')" >> "$GITHUB_ENV"
+
+      - name: Restore libraries cache.
+        id: cache-libs
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            Libraries
+            ThirdParty
+          key: ${{ runner.OS }}-irisgram-libs-${{ env.MACOS_TOOLCHAIN_KEY }}-${{ hashFiles(format('{0}/{1}', env.REPO_NAME, env.PREPARE_PATH)) }}
+          restore-keys: ${{ runner.OS }}-irisgram-libs-${{ env.MACOS_TOOLCHAIN_KEY }}-
+
+      # The dependency tree is restored in its pruned shape, so prepare.py
+      # fills in whatever the cache does not hold. Completed stages are
+      # skipped through their cache keys.
+      - name: Libraries.
+        run: |
+          ./$REPO_NAME/Telegram/build/prepare/mac.sh silent
+
+      - name: Configure.
+        env:
+          TDESKTOP_API_ID: ${{ secrets.TDESKTOP_API_ID }}
+          TDESKTOP_API_HASH: ${{ secrets.TDESKTOP_API_HASH }}
+        run: |
+          cd $REPO_NAME/Telegram
+          # The update tests need the update keys and the autoupdate code,
+          # and the stories test is behind the test apps option.
+          ./configure.sh \
+          -D DESKTOP_APP_TEST_APPS=ON \
+          -D TDESKTOP_BUILD_UPDATE_TESTS=ON \
+          -D DESKTOP_APP_DISABLE_AUTOUPDATE=OFF \
+          -D CMAKE_CONFIGURATION_TYPES=Debug \
+          -D CMAKE_COMPILE_WARNING_AS_ERROR=OFF \
+          -D CMAKE_XCODE_ATTRIBUTE_CODE_SIGNING_ALLOWED=NO \
+          -D TDESKTOP_API_ID=$TDESKTOP_API_ID \
+          -D TDESKTOP_API_HASH=$TDESKTOP_API_HASH
+
+      # The targets below are the ones that run without a display: they
+      # create no QApplication, so they work on a runner with no screen.
+      - name: Build the test targets.
+        run: |
+          cd $REPO_NAME/Telegram
+          cmake --build ../out --config Debug --target \
+            test_mtproto_aes \
+            test_update_verify \
+            test_update_unpack \
+            test_export_formats \
+            test_calls_broadcast \
+            test_wallet_card_tint \
+            test_wallet_phrase_shares \
+            test_speech_model_rules \
+            test_iv_editor_table_grid \
+            test_stories_content \
+            td_gram_test
+
+      - name: Run the test targets.
+        run: |
+          cd $REPO_NAME/out
+          FAILED=""
+          for TARGET in \
+            test_mtproto_aes \
+            test_update_verify \
+            test_update_unpack \
+            test_export_formats \
+            test_calls_broadcast \
+            test_wallet_card_tint \
+            test_wallet_phrase_shares \
+            test_speech_model_rules \
+            test_iv_editor_table_grid \
+            test_stories_content \
+            td_gram_test; do
+            BINARY=$(find . -type f -name "$TARGET" -perm +111 | head -1)
+            if [ -z "$BINARY" ]; then
+              echo "::error::$TARGET was not built."
+              FAILED="$FAILED $TARGET"
+              continue
+            fi
+            echo "=== $TARGET"
+            if ! "$BINARY"; then
+              echo "::error::$TARGET failed."
+              FAILED="$FAILED $TARGET"
+            fi
+          done
+          if [ -n "$FAILED" ]; then
+            echo "::error::Failed tests:$FAILED"
+            exit 1
+          fi

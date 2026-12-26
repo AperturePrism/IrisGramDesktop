@@ -14,6 +14,8 @@ on:
       - 'lib/xdg/**'
       - 'snap/**'
       - 'Telegram/build/docker/**'
+      - 'Telegram/Resources/uwp/**'
+      - 'Telegram/Resources/winrc/**'
       - 'Telegram/SourceFiles/platform/mac/**'
       - 'Telegram/SourceFiles/platform/linux/**'
       - 'Telegram/configure.sh'
@@ -23,12 +25,20 @@ on:
         description: 'Pack the update package and upload it for publishing.'
         type: boolean
         default: false
+      configuration:
+        description: 'Build configuration to compile.'
+        type: string
+        default: 'Debug'
   workflow_dispatch:
     inputs:
       release:
         description: 'Pack the update package and upload it for publishing.'
         type: boolean
         default: false
+      configuration:
+        description: 'Build configuration to compile.'
+        type: string
+        default: 'Debug'
   pull_request:
     paths-ignore:
       - 'docs/**'
@@ -39,13 +49,17 @@ on:
       - 'lib/xdg/**'
       - 'snap/**'
       - 'Telegram/build/docker/**'
+      - 'Telegram/Resources/uwp/**'
+      - 'Telegram/Resources/winrc/**'
       - 'Telegram/SourceFiles/platform/mac/**'
       - 'Telegram/SourceFiles/platform/linux/**'
       - 'Telegram/configure.sh'
 
 concurrency:
   group: Windows-${{ github.ref }}
-  cancel-in-progress: false
+  # A newer push supersedes the running one. The libraries cache is written
+  # before the build starts, so the cancelled run's dependencies are kept.
+  cancel-in-progress: true
 
 jobs:
   windows:
@@ -69,7 +83,7 @@ jobs:
           Get-Service docker -ErrorAction SilentlyContinue | Stop-Service -ErrorAction SilentlyContinue
           wsl --shutdown 2> $null
           Remove-Item "C:\Android\android-sdk", "C:\Program Files\dotnet", "C:\Miniconda", "C:\msys64", "$env:USERPROFILE\.cargo", "$env:USERPROFILE\.rustup", "$env:LOCALAPPDATA\Docker", "C:\ProgramData\DockerDesktop", "C:\Program Files\PostgreSQL", "C:\PostgreSQL", "C:\Program Files\MongoDB", "C:\Program Files\MySQL" -Recurse -Force -ErrorAction SilentlyContinue
-          Remove-Item "C:\ghcup", "C:\cabal", "C:\Program Files\LLVM", "C:\vcpkg", "C:\tools\kotlinc", "C:\tools\php", "C:\tools\Apache24", "C:\tools\nginx-*", "C:\selenium", "C:\SeleniumWebDrivers", "C:\Program Files\R", "C:\Program Files (x86)\R", "C:\rtools*", "C:\Program Files\Google\Chrome*", "C:\Program Files (x86)\Google\Chrome*", "C:\Program Files\Mozilla Firefox*", "C:\ProgramData\Package Cache" -Recurse -Force -ErrorAction SilentlyContinue
+          Remove-Item "C:\ghcup", "C:\cabal", "C:\Program Files\LLVM", "C:\vcpkg", "C:\tools\kotlinc", "C:\tools\php", "C:\tools\Apache24", "C:\tools\nginx-*", "C:\selenium", "C:\SeleniumWebDrivers", "C:\Program Files\R", "C:\Program Files (x86)\R", "C:\rtools*", "C:\Program Files\Google\Chrome*", "C:\Program Files\Mozilla Firefox*", "C:\ProgramData\Package Cache" -Recurse -Force -ErrorAction SilentlyContinue
           # The _Instances registry is how vswhere finds Visual Studio.
           Get-ChildItem "C:\ProgramData\Microsoft\VisualStudio\Packages" -Exclude _Instances -ErrorAction SilentlyContinue | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
           Remove-Item C:\hostedtoolcache\windows\Go*, C:\hostedtoolcache\windows\Ruby*, C:\hostedtoolcache\windows\PyPy*, C:\hostedtoolcache\windows\Java_*, C:\hostedtoolcache\windows\NuGet* -Recurse -Force -ErrorAction SilentlyContinue
@@ -131,13 +145,45 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: ${{ env.LibrariesPath }}
-          key: ${{ runner.OS }}-${{ runner.arch }}-irisgram-libs-${{ env.CACHE_KEY }}
-          restore-keys: ${{ runner.OS }}-${{ runner.arch }}-irisgram-libs-
+          # The version is part of the key: the previous cache holds only the
+          # debug variants of the dependencies, and the release configuration
+          # of the app links against the release ones.
+          key: ${{ runner.OS }}-${{ runner.arch }}-irisgram-libs-v2-${{ env.CACHE_KEY }}
+          restore-keys: ${{ runner.OS }}-${{ runner.arch }}-irisgram-libs-v2-
 
+      # No `skip-release`: the Release configuration of the app links against
+      # the release variants of the dependencies, and a debug-only tree has
+      # none of them.
       - name: Libraries.
         run: |
           set CARGO_INCREMENTAL=0
-          %TBUILD%\%REPO_NAME%\Telegram\build\prepare\win.bat skip-release silent
+          %TBUILD%\%REPO_NAME%\Telegram\build\prepare\win.bat silent
+
+      # The Windows 7 gate lives in the qt6_windows7 tree that prepare.py
+      # cloned at the pinned revision. It is copied out before the tree is
+      # pruned, so the check never depends on a download.
+      - name: Copy the Windows 7 gate.
+        shell: bash
+        run: |
+          REV=$(grep -A3 'qt6_windows7_patches\.git qt6_windows7' "$TBUILD/$REPO_NAME/Telegram/build/prepare/prepare.py" | grep -o '[0-9a-f]\{40\}' | head -1)
+          GATE="$TBUILD/Libraries/win64/qt6_windows7/win7_gate"
+          if [ ! -f "$GATE/check_imports.py" ] || [ ! -f "$GATE/win7sp1_exports.txt" ]; then
+            echo "::error::The Windows 7 gate was not prepared."
+            exit 1
+          fi
+          # The checker looks the gate up by the pinned revision, so the
+          # files are placed where it expects them and never downloaded.
+          CACHE="$RUNNER_TEMP/win7-gate/tdesktop-win7-gate/$REV"
+          mkdir -p "$CACHE"
+          cp "$GATE/check_imports.py" "$GATE/win7sp1_exports.txt" "$CACHE/"
+          echo "XDG_CACHE_HOME=$RUNNER_TEMP/win7-gate" >> $GITHUB_ENV
+
+      # Pruned before the cache is written, not after: the sources are of no
+      # use to the next run, and keeping them is what made this cache grow
+      # past the repository limit.
+      - name: Free up some disk space.
+        shell: bash
+        run: bash "$TBUILD/$REPO_NAME/Telegram/build/prune_libraries.sh" "$LibrariesPath" tdesktop_rust/out -name '*.lib' -o -name '*.a' -o -name '*.exe' -o -name '*.h' -o -name '*.hpp' -o -name '*.inc' -o -name '*.cmake' -o -name '*.pc' -o -path '*/include/*' -o -path '*/objects-*' -o -path '*/cache_keys/*' -o -path '*/patches/*' -o -path '*/nv-codec-headers/*' -o -path '*/src/wallet_engine/*'
 
       - name: Save ThirdParty cache.
         if: steps.cache-third-party.outputs.cache-hit != 'true'
@@ -153,10 +199,6 @@ jobs:
           path: ${{ env.LibrariesPath }}
           key: ${{ steps.cache-libs.outputs.cache-primary-key }}
 
-      - name: Free up some disk space.
-        shell: bash
-        run: bash "$TBUILD/$REPO_NAME/Telegram/build/prune_libraries.sh" "$LibrariesPath" tdesktop_rust/out -name '*.lib' -o -name '*.a' -o -name '*.exe' -o -name '*.h' -o -name '*.hpp' -o -name '*.inc' -o -name '*.cmake' -o -name '*.pc' -o -path '*/include/*' -o -path '*/objects-*' -o -path '*/cache_keys/*' -o -path '*/patches/*' -o -path '*/nv-codec-headers/*' -o -path '*/src/wallet_engine/*'
-
       - name: IrisGram build.
         if: env.ONLY_CACHE == 'false'
         env:
@@ -166,7 +208,7 @@ jobs:
           cd %TBUILD%\%REPO_NAME%\Telegram
 
           call configure.bat x64 ^
-            -D CMAKE_CONFIGURATION_TYPES=Debug ^
+            -D CMAKE_CONFIGURATION_TYPES=${{ inputs.configuration || 'Debug' }} ^
             -D CMAKE_COMPILE_WARNING_AS_ERROR=OFF ^
             -D CMAKE_MSVC_DEBUG_INFORMATION_FORMAT= ^
             -D DESKTOP_APP_DISABLE_AUTOUPDATE=OFF ^
@@ -177,7 +219,7 @@ jobs:
 
           rem MSVC_MP_COUNT=1 drops /MP: one cl.exe at a time, so the
           rem heaviest translation units get the runner's whole memory.
-          cmake --build ..\out --config Debug --parallel 2
+          cmake --build ..\out --config ${{ inputs.configuration || 'Debug' }} --parallel 2
 
       - name: Pack update.
         if: inputs.release
@@ -189,7 +231,7 @@ jobs:
             Write-Error "IRISGRAM_UPDATE_KEY secret is missing."
             exit 1
           }
-          $out = Join-Path $env:TBUILD "$env:REPO_NAME\out\Debug"
+          $out = Join-Path $env:TBUILD "$env:REPO_NAME\out\${{ inputs.configuration || 'Debug' }}"
           $repo = Join-Path $env:TBUILD $env:REPO_NAME
           $pack = Join-Path $env:RUNNER_TEMP "pack"
           New-Item -ItemType Directory -Force -Path $pack | Out-Null
@@ -208,23 +250,24 @@ jobs:
           name: IrisGram-Windows-update
           path: ${{ runner.temp }}/pack/td-update-*
           compression-level: 0
-          retention-days: 7
+          retention-days: 30
 
       - name: Move artifact.
         if: env.UPLOAD_ARTIFACT == 'true'
         run: |
-          set OUT=%TBUILD%\%REPO_NAME%\out\Debug
+          set OUT=%TBUILD%\%REPO_NAME%\out\${{ inputs.configuration || 'Debug' }}
           mkdir artifact
           move %OUT%\IrisGram.exe artifact\
           if exist %OUT%\Updater.exe move %OUT%\Updater.exe artifact\
           if exist %OUT%\modules xcopy /E /I /Y %OUT%\modules artifact\modules >nul
 
+      # A real gate: the checker comes from the pinned qt6_windows7 revision
+      # that prepare.py cloned, and a finding fails the build.
       - name: Check Windows 7 imports.
         if: env.UPLOAD_ARTIFACT == 'true'
         run: |
           python %TBUILD%\%REPO_NAME%\Telegram\build\check_win7_imports.py artifact\IrisGram.exe
-          if errorlevel 1 echo ::warning::Windows 7 import check reported problems
-          exit /b 0
+          if errorlevel 1 exit /b 1
 
       - name: Upload artifact.
         if: env.UPLOAD_ARTIFACT == 'true'
@@ -232,7 +275,7 @@ jobs:
         with:
           name: IrisGram-Windows
           path: artifact\
-          retention-days: 7
+          retention-days: 30
 
       - name: Pack installer.
         if: env.UPLOAD_ARTIFACT == 'true'
@@ -265,4 +308,4 @@ jobs:
         with:
           name: IrisGram-Windows-Setup
           path: ${{ runner.temp }}/setup-out/IrisGram-*-Windows-Setup.exe
-          retention-days: 7
+          retention-days: 30

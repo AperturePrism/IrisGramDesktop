@@ -47,8 +47,10 @@ See [`docs/STATUS.md`](docs/STATUS.md) for the full project status, or
 | [`AperturePrism/IrisGramDesktop`](https://github.com/AperturePrism/IrisGramDesktop) | Main repository |
 | [`AperturePrism/irisgram-lib_ui`](https://github.com/AperturePrism/irisgram-lib_ui) | `lib_ui` fork (upstream + AyuGram changes) |
 | [`AperturePrism/irisgram-codegen`](https://github.com/AperturePrism/irisgram-codegen) | `codegen` fork (upstream + AyuGram changes) |
+| [`AperturePrism/IrisGramResources`](https://github.com/AperturePrism/IrisGramResources) | Runtime resources: interface translations and remote config |
+| [`AperturePrism/IrisGramAndroid`](https://github.com/AperturePrism/IrisGramAndroid) | Android fork |
 
-All three are public, as required by the GPL.
+All of them are public, as required by the GPL.
 
 ## Branches
 

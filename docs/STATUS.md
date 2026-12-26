@@ -28,23 +28,49 @@ AperturePrism 团队的 Telegram 桌面客户端，基于 AyuGram，已同步官
 | `AperturePrism/IrisGramDesktop` | 主仓库 | `sync/v7.5.2` |
 | `AperturePrism/irisgram-lib_ui` | `lib_ui` fork（上游更新 + AyuGram 改动） | `sync/v7.5.2` |
 | `AperturePrism/irisgram-codegen` | `codegen` fork（上游更新 + AyuGram 改动） | `sync/v7.5.2` |
+| `AperturePrism/IrisGramResources` | 运行时资源：界面翻译 + 远程配置（RC） | `main` |
+| `AperturePrism/IrisGramAndroid` | Android 端 fork | `main` |
 
-三个仓库均为公开，这是 GPL 的要求。CI 凭据以 secret 形式存放：
+这些仓库均为公开，这是 GPL 的要求。CI 凭据以 secret 形式存放：
 
 - `TDESKTOP_API_ID`
 - `TDESKTOP_API_HASH`
 
+## 运行时资源
+
+应用启动后不再向 AyuGram / exteraGram 的服务器发请求，改为读自己的
+`AperturePrism/IrisGramResources`：
+
+- **界面翻译**：`values/langs/<lang>/Shared.json`。客户端会加 `ayu_` 前缀并覆盖
+  `lang.strings` 里的同名条目，所以翻译一旦与客户端自带的英文冲突就会把英文顶掉。
+  仓库里的每个文件因此都对着 `lang.strings` 校验过：只有在经过运行时的占位符转换
+  （`%1$d` → `{count}`、`%2$s` → `{item2}` 等）与品牌替换（`AyuGram` → `IrisGram`、
+  `Radolyn Labs` → `AperturePrism`）之后**仍然等于客户端的英文**时才保留；对不上的键直接不写进
+  文件，让客户端用回自己的英文，而不是一段过时或串了品牌的译文。
+- **远程配置（RC）**：`rc/desktop2.json`，即 extera 徽章名单（开发者、官方频道、赞助者、
+  自定义徽章）与赞助信息。客户端每小时拉取一次，CDN 不通时退回 `raw.githubusercontent.com`。
+
+改 `lang.strings` 之后要重新生成并复核这些文件，否则两边会再次对不上。
+
 ## CI
 
-`.github/workflows/macos-build.yml`（基于官方 `mac.yml` 改造）：
+`.github/workflows/macos-build.yml`（基于官方 `canary.yml` 的分架构改造）分三个 job：
 
-- runner 用 **`macos-15`**（arm64 镜像）。较新的 Xcode 里 clang 不再允许把
-  `_Nonnull` 标注用在非指针类型上，而 abseil 的 `absl_nonnull` 正是这么展开的 —— 构建
-  `tg_owt` 会报 `nullability specifier '_Nonnull' cannot be applied to non-pointer type`。
-  `prepare.py` 现在会自动应用 `Telegram/build/patches/tg_owt/absl-nonnull-scoped-refptr.patch`。
-- 产物是 **Intel + Apple Silicon 通用二进制**：configure 显式传
-  `CMAKE_OSX_ARCHITECTURES="x86_64;arm64"` 与 `CMAKE_XCODE_ATTRIBUTE_ONLY_ACTIVE_ARCH=NO`
-  （Debug 默认只编 runner 自身架构），构建后由 `Verify universal binary.` 步骤用 `lipo` 校验两个 slice。
+- **`libraries`** —— 只准备依赖。`prepare.py` **不再传 `skip-release`**：Release 配置的应用要链接
+  依赖的 release 变体，只编 debug 的依赖树会让 Release 根本链不上。依赖树**先裁剪再写缓存**
+  （此前顺序相反，缓存里留着全部源码，这是仓库缓存超限的主因）。
+- **`macos-build`** —— `matrix: [x86_64, arm64]`，两个架构**并行**编译，各自只编自己的架构，
+  产物打成 tar 上传（`upload-artifact` 会解符号链接、丢执行位，`.app` 活不过它）。
+- **`macos`** —— 合并两个半成品：`lipo -create` 出通用二进制，再遍历 bundle 里所有可执行文件校验
+  是否真的含 `x86_64` slice（漏进一个新 Mach-O 就会变成只跑 arm64，Intel Mac 全部打不开），
+  随后用 `Packer` 按架构分别打包更新。
+
+runner 用 **`macos-15`**（arm64 镜像）。较新的 Xcode 里 clang 不再允许把 `_Nonnull` 标注用在非指针
+类型上，而 abseil 的 `absl_nonnull` 正是这么展开的 —— 构建 `tg_owt` 会报
+`nullability specifier '_Nonnull' cannot be applied to non-pointer type`。
+`prepare.py` 现在会自动应用 `Telegram/build/patches/tg_owt/absl-nonnull-scoped-refptr.patch`。
+
+- 产物是 **Intel + Apple Silicon 通用二进制**，由 `lipo` 合并，最后由 `Verify universal binary.` 校验。
 - CI 产物带正式 bundle id `one.irisgram.IrisGram`（configure 传 `-D IRISGRAM_RELEASE_BUNDLE_ID=ON`）；
   本地 Xcode Debug 构建仍保留 `one.irisgram.IrisGramDebug` 后缀，避免影响现有通知与测试环境。
 - 最低系统版本跟随准备依赖时的 SDK（`Libraries/macos_toolchain.json` 的 `deployment_target`），
@@ -52,22 +78,31 @@ AperturePrism 团队的 Telegram 桌面客户端，基于 AyuGram，已同步官
   实际下限按架构区分：Intel 切片为 **macOS 10.13**，Apple Silicon 切片为 **macOS 11.0**
   （Apple Silicon 平台本身的起点，链接器不会更低）。`Info.plist` 的 `LSMinimumSystemVersion` 取
   10.13，由系统按切片各自的最低版本决定能否启动。
-- 依赖库走 `actions/cache`，key 基于 `prepare.py` 哈希，命中后跳过几十分钟的编译。
-- `cancel-in-progress: false` —— 取消 run 会丢掉已经编译好的依赖缓存。
-- 产物名 `IrisGram`，上传为 artifact。
+- 依赖库走 `actions/cache`，key 带工具链指纹与 `prepare.py` 哈希，命中后跳过几十分钟的编译。
+- `cancel-in-progress: true` —— 新 push 会取消旧的 run；依赖缓存在 `libraries` job 里已经写好，
+  被取消的 run 不会浪费已经编好的依赖。
+- 产物名 `IrisGram`，上传为 artifact，保留 30 天。
 - API 凭据从仓库 secret 读取。
 - 手动发布：`workflow_dispatch` 传 `release=true` 会在构建后运行 `Packer`，生成
   `IrisGram-mac-update` artifact（`td-update-mac-*`）。
 
 Windows 使用 `.github/workflows/windows-build.yml`：`windows-latest` + MSVC 14.44（保留 Windows 7 基线），
-同样缓存 ThirdParty 与 Libraries，`workflow_dispatch` 同样支持 `release=true`（生成
-`IrisGram-Windows-update`）；`Check Windows 7 imports` 仅输出警告、不阻断构建。
+同样缓存 ThirdParty 与 Libraries（同样先裁剪再写缓存），`workflow_dispatch` 同样支持 `release=true`
+（生成 `IrisGram-Windows-update`）。
+`Check Windows 7 imports` 现在是**真门禁**：检查脚本与 Win7 导出表都取自 `prepare.py` 已经 clone 的
+`qt6_windows7`（固定 revision），不再从网上下载（有 503 的历史），发现问题直接让构建失败。
 构建出两份产物：`IrisGram-Windows`（便携压缩包，数据跟随 exe 所在目录）与
 `IrisGram-Windows-Setup`（用 Inno Setup 由 `Telegram/build/setup.iss` 编译的安装包，
 安装到 `%APPDATA%\IrisGram`，带开始菜单/桌面快捷方式与卸载项，数据也在该目录）。
-发布由 `.github/workflows/release.yml` 在推送 `v*` tag 时触发；`attach-downloads.yml` 负责把完整客户端
-压缩包、Windows 安装包与更新包挂到 Release（可用 `macos_run_id` / `windows_run_id` /
-`macos_update_run_id` / `windows_update_run_id` 指定来源，并在提供更新包时重写 `current6`）。
+
+`.github/workflows/tests.yml` 单独跑**无需显示器的单元测试**（`test_mtproto_aes`、
+`test_update_verify`、`test_export_formats`、`test_calls_broadcast`、`test_wallet_card_tint`、
+`test_wallet_phrase_shares`、`test_speech_model_rules`、`test_iv_editor_table_grid`、
+`test_stories_content`、`td_gram_test` 等），任何一个失败都会让 CI 变红。
+
+发布由 `.github/workflows/release.yml` 在推送 `v*` tag 时触发，以 **Release** 配置构建
+（此前是 Debug，发布出去的产物根本不是发布版）；`attach-downloads.yml` 负责把完整客户端
+压缩包、Windows 安装包与更新包挂到 Release，run 现在可以按 tag 自动解析（也仍可手动指定）。
 
 排查编译错误：
 

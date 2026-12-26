@@ -8,27 +8,7 @@ on:
         required: true
         type: string
       run_id:
-        description: 'Run holding both the IrisGram and IrisGram-Windows artifacts.'
-        required: false
-        type: string
-        default: ''
-      macos_run_id:
-        description: 'Run holding only the IrisGram artifact (overrides run_id).'
-        required: false
-        type: string
-        default: ''
-      windows_run_id:
-        description: 'Run holding only the IrisGram-Windows artifact (overrides run_id).'
-        required: false
-        type: string
-        default: ''
-      macos_update_run_id:
-        description: 'Run holding the IrisGram-mac-update artifact.'
-        required: false
-        type: string
-        default: ''
-      windows_update_run_id:
-        description: 'Run holding the IrisGram-Windows-update artifact.'
+        description: 'Run holding the artifacts. Resolved from the tag when empty.'
         required: false
         type: string
         default: ''
@@ -49,52 +29,56 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.tag }}
           RUN_ID: ${{ inputs.run_id }}
-          MACOS_RUN_ID: ${{ inputs.macos_run_id }}
-          WINDOWS_RUN_ID: ${{ inputs.windows_run_id }}
-          MACOS_UPDATE_RUN_ID: ${{ inputs.macos_update_run_id }}
-          WINDOWS_UPDATE_RUN_ID: ${{ inputs.windows_update_run_id }}
         run: |
           set -euo pipefail
           VERSION="${TAG#v}"
           mkdir -p app update
+
+          # The run that built the tag, when it was not named: the release
+          # workflow runs on the tag itself, and its artifacts are the ones
+          # that belong to this release.
+          if [ -z "$RUN_ID" ]; then
+            RUN_ID=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?event=push&per_page=100" \
+              --jq ".workflow_runs[] | select(.head_branch == \"$TAG\") | .id" | head -n1)
+          fi
+          if [ -z "$RUN_ID" ] || [ "$RUN_ID" = "null" ]; then
+            echo "::error::No run found for $TAG. Pass the run id explicitly."
+            exit 1
+          fi
+          echo "Using run $RUN_ID"
+
           fetch() {
-            local run_id="$1" name="$2" out="$3" artifacts id
-            artifacts=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run_id/artifacts?per_page=100")
+            local name="$1" out="$2" artifacts id
+            artifacts=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/artifacts?per_page=100")
             id=$(echo "$artifacts" | jq -r --arg n "$name" '.artifacts[] | select(.name == $n) | .id' | head -n1)
             test -n "$id" && test "$id" != "null"
             gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "$out"
           }
           fetch_optional() {
-            local run_id="$1" name="$2" out="$3" artifacts id
-            artifacts=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run_id/artifacts?per_page=100")
+            local name="$1" out="$2" artifacts id
+            artifacts=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/artifacts?per_page=100")
             id=$(echo "$artifacts" | jq -r --arg n "$name" '.artifacts[] | select(.name == $n) | .id' | head -n1)
             if [ -n "$id" ] && [ "$id" != "null" ]; then
               gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "$out"
             else
-              echo "Artifact $name not found in run $run_id, skipping"
+              echo "Artifact $name not found in run $RUN_ID, skipping"
             fi
           }
-          MAC_REF="${MACOS_RUN_ID:-$RUN_ID}"
-          WIN_REF="${WINDOWS_RUN_ID:-$RUN_ID}"
-          if [ -n "$MAC_REF" ]; then
-            fetch "$MAC_REF" IrisGram "app/IrisGram-${VERSION}-macOS.zip"
+          fetch IrisGram "app/IrisGram-${VERSION}-macOS.zip"
+          fetch IrisGram-Windows "app/IrisGram-${VERSION}-Windows.zip"
+          fetch_optional IrisGram-Windows-Setup "app/setup.zip"
+          if [ -e app/setup.zip ]; then
+            unzip -q -o app/setup.zip -d app/setup
+            find app/setup -name 'IrisGram-*-Windows-Setup.exe' -exec cp {} "app/IrisGram-${VERSION}-Windows-Setup.exe" \;
+            rm -rf app/setup app/setup.zip
           fi
-          if [ -n "$WIN_REF" ]; then
-            fetch "$WIN_REF" IrisGram-Windows "app/IrisGram-${VERSION}-Windows.zip"
-            fetch_optional "$WIN_REF" IrisGram-Windows-Setup "app/setup.zip"
-            if [ -e app/setup.zip ]; then
-              unzip -q -o app/setup.zip -d app/setup
-              find app/setup -name 'IrisGram-*-Windows-Setup.exe' -exec cp {} "app/IrisGram-${VERSION}-Windows-Setup.exe" \;
-              rm -rf app/setup app/setup.zip
-            fi
-          fi
-          if [ -n "$MACOS_UPDATE_RUN_ID" ]; then
-            fetch "$MACOS_UPDATE_RUN_ID" IrisGram-mac-update "update/mac.zip"
+          fetch_optional IrisGram-mac-update "update/mac.zip"
+          if [ -e update/mac.zip ]; then
             unzip -q -o update/mac.zip -d update/mac
             find update/mac -name 'td-update-mac-*' -exec cp {} update/ \;
           fi
-          if [ -n "$WINDOWS_UPDATE_RUN_ID" ]; then
-            fetch "$WINDOWS_UPDATE_RUN_ID" IrisGram-Windows-update "update/win.zip"
+          fetch_optional IrisGram-Windows-update "update/win.zip"
+          if [ -e update/win.zip ]; then
             unzip -q -o update/win.zip -d update/win
             find update/win -name 'td-update-win-*' -exec cp {} update/ \;
           fi
@@ -102,7 +86,7 @@ jobs:
           ls -la app update
 
       - name: Build update feed.
-        if: inputs.macos_update_run_id != '' || inputs.windows_update_run_id != ''
+        if: hashFiles('update/td-update-*') != ''
         run: |
           set -euo pipefail
           python3 - <<'EOF'

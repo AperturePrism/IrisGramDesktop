@@ -25,12 +25,20 @@ on:
         description: 'Pack the update package and upload it for publishing.'
         type: boolean
         default: false
+      configuration:
+        description: 'Build configuration to compile.'
+        type: string
+        default: 'Debug'
   workflow_dispatch:
     inputs:
       release:
         description: 'Pack the update package and upload it for publishing.'
         type: boolean
         default: false
+      configuration:
+        description: 'Build configuration to compile.'
+        type: string
+        default: 'Debug'
   pull_request:
     paths-ignore:
       - 'docs/**'
@@ -49,34 +57,17 @@ on:
 
 concurrency:
   group: MacOS-${{ github.ref }}
-  # Do not cancel: the Libraries cache is only written when a run finishes, so
-  # cancelling a run would throw away an hour of dependency compilation.
-  cancel-in-progress: false
+  # A newer push supersedes the running one. The libraries cache is written
+  # before the build starts, so the cancelled run's dependencies are kept.
+  cancel-in-progress: true
 
 jobs:
-  macos:
-    name: MacOS
-    # Homebrew stopped publishing Intel bottles in September 2026, so every
-    # `brew install` on macos-15-intel rebuilds its dependency chain from
-    # source and blows past the step timeout. The arm64 image is used instead.
-    # Its default Xcode is 16.4, the same as the Intel image, so the SDK
-    # workarounds in the tree still apply.
+  libraries:
+    name: MacOS libraries
     runs-on: macos-15
 
-    strategy:
-      matrix:
-        defines:
-          - ""
-
     env:
-      UPLOAD_ARTIFACT: "true"
-      ONLY_CACHE: "false"
       PREPARE_PATH: "Telegram/build/prepare/prepare.py"
-      # The Libraries cache is prepared with `skip-release` (debug-only Qt),
-      # so a Release app links against libQt6Core.a that is never built.
-      # Debug is the only config that links; strip the binary before upload
-      # to keep the artifact small.
-      BUILD_CONFIG: "Debug"
 
     steps:
       - name: Get repository name.
@@ -134,6 +125,23 @@ jobs:
             fi
           done
 
+      - name: Record macOS toolchain.
+        run: |
+          SDKROOT=$(xcrun --sdk macosx --show-sdk-path)
+          MACOSX_DEPLOYMENT_TARGET=$(/usr/libexec/PlistBuddy -c 'Print :SupportedTargets:macosx:MinimumDeploymentTarget' "$SDKROOT/SDKSettings.plist")
+          {
+            echo "SDKROOT=$SDKROOT"
+            echo "MACOSX_DEPLOYMENT_TARGET=$MACOSX_DEPLOYMENT_TARGET"
+          } >> "$GITHUB_ENV"
+          {
+            xcodebuild -version
+            xcrun clang --version
+            xcrun swiftc --version
+            plutil -convert xml1 -o - "$SDKROOT/SDKSettings.plist"
+            echo "MACOSX_DEPLOYMENT_TARGET=$MACOSX_DEPLOYMENT_TARGET"
+          } > MACOS_TOOLCHAIN.txt
+          echo "MACOS_TOOLCHAIN_KEY=$(shasum -a 256 MACOS_TOOLCHAIN.txt | awk '{ print $1 }')" >> "$GITHUB_ENV"
+
       - name: Restore libraries cache.
         id: cache-libs
         uses: actions/cache/restore@v4
@@ -141,17 +149,24 @@ jobs:
           path: |
             Libraries
             ThirdParty
-          # The architecture belongs in the key: the x86_64 and arm64
-          # dependency trees are not interchangeable.
-          key: ${{ runner.OS }}-${{ runner.arch }}-irisgram-libs-${{ hashFiles(format('{0}/{1}', env.REPO_NAME, env.PREPARE_PATH)) }}
-          restore-keys: ${{ runner.OS }}-${{ runner.arch }}-irisgram-libs-
+          # The key has no architecture: prepare.py builds every macOS
+          # architecture into the same tree.
+          key: ${{ runner.OS }}-irisgram-libs-${{ env.MACOS_TOOLCHAIN_KEY }}-${{ hashFiles(format('{0}/{1}', env.REPO_NAME, env.PREPARE_PATH)) }}
+          restore-keys: ${{ runner.OS }}-irisgram-libs-${{ env.MACOS_TOOLCHAIN_KEY }}-
 
+      # No `skip-release`: the Release configuration of the app links against
+      # the release variants of the dependencies, and a debug-only tree has
+      # none of them.
       - name: Libraries.
         run: |
-          ./$REPO_NAME/Telegram/build/prepare/mac.sh skip-release silent
+          ./$REPO_NAME/Telegram/build/prepare/mac.sh silent
 
-      # Saved right after the dependencies are built, not at job teardown, so a
-      # later build failure still leaves a usable cache behind.
+      # Pruned before the cache is written, not after: the sources are of no
+      # use to the next run, and keeping them is what made this cache grow
+      # past the repository limit.
+      - name: Free up some disk space.
+        run: bash "$REPO_NAME/Telegram/build/prune_libraries.sh" Libraries local -name '*.a' -o -name '*.h' -o -name '*.hpp' -o -name '*.inc' -o -name '*.cmake' -o -name '*.pc' -o -path '*/include/*' -o -path '*/objects-*' -o -path '*/cache_keys/*' -o -path '*/patches/*' -o -perm +111
+
       - name: Save libraries cache.
         if: steps.cache-libs.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
@@ -160,6 +175,98 @@ jobs:
             Libraries
             ThirdParty
           key: ${{ steps.cache-libs.outputs.cache-primary-key }}
+
+  macos-build:
+    name: MacOS ${{ matrix.arch }}
+    needs: libraries
+    # Homebrew stopped publishing Intel bottles in September 2026, so every
+    # `brew install` on macos-15-intel rebuilds its dependency chain from
+    # source and blows past the step timeout. The arm64 image is used instead.
+    # Its default Xcode is 16.4, the same as the Intel image, so the SDK
+    # workarounds in the tree still apply.
+    runs-on: macos-15
+
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [x86_64, arm64]
+
+    env:
+      UPLOAD_ARTIFACT: "true"
+      ONLY_CACHE: "false"
+      PREPARE_PATH: "Telegram/build/prepare/prepare.py"
+
+    steps:
+      - name: Get repository name.
+        run: echo "REPO_NAME=${GITHUB_REPOSITORY##*/}" >> $GITHUB_ENV
+
+      - name: Clone.
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          path: ${{ env.REPO_NAME }}
+
+      - name: First set up.
+        timeout-minutes: 20
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+          HOMEBREW_NO_INSTALL_CLEANUP: "1"
+        run: |
+          sudo chown -R `whoami`:admin /usr/local/share
+
+          missing=()
+          for tool in automake meson nasm ninja pkg-config; do
+            command -v "$tool" >/dev/null || missing+=("$tool")
+          done
+          command -v glibtool >/dev/null || missing+=(libtool)
+          if [ ${#missing[@]} -gt 0 ]; then
+            echo "installing: ${missing[*]}"
+            brew install "${missing[@]}"
+          else
+            echo "all build tools already present"
+          fi
+
+          if command -v glibtool >/dev/null; then
+            echo "LIBTOOL=$(command -v glibtool)" >> "$GITHUB_ENV"
+            echo "ACLOCAL_PATH=$(brew --prefix)/share/aclocal" >> "$GITHUB_ENV"
+          fi
+
+          sudo mdutil -a -i off || echo "mdutil failed, continuing"
+
+          sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
+
+          for prefix in /opt/homebrew /usr/local; do
+            if [ -f "$prefix/share/cmake/Modules/Compiler/GNU.cmake" ]; then
+              sudo sed -i '' '/CMAKE_${lang}_FLAGS_DEBUG_INIT/s/ -g//' "$prefix/share/cmake/Modules/Compiler/GNU.cmake"
+            fi
+          done
+
+      - name: Record macOS toolchain.
+        run: |
+          SDKROOT=$(xcrun --sdk macosx --show-sdk-path)
+          MACOSX_DEPLOYMENT_TARGET=$(/usr/libexec/PlistBuddy -c 'Print :SupportedTargets:macosx:MinimumDeploymentTarget' "$SDKROOT/SDKSettings.plist")
+          {
+            echo "SDKROOT=$SDKROOT"
+            echo "MACOSX_DEPLOYMENT_TARGET=$MACOSX_DEPLOYMENT_TARGET"
+          } >> "$GITHUB_ENV"
+          {
+            xcodebuild -version
+            xcrun clang --version
+            xcrun swiftc --version
+            plutil -convert xml1 -o - "$SDKROOT/SDKSettings.plist"
+            echo "MACOSX_DEPLOYMENT_TARGET=$MACOSX_DEPLOYMENT_TARGET"
+          } > MACOS_TOOLCHAIN.txt
+          echo "MACOS_TOOLCHAIN_KEY=$(shasum -a 256 MACOS_TOOLCHAIN.txt | awk '{ print $1 }')" >> "$GITHUB_ENV"
+
+      - name: Restore libraries cache.
+        id: cache-libs
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            Libraries
+            ThirdParty
+          key: ${{ runner.OS }}-irisgram-libs-${{ env.MACOS_TOOLCHAIN_KEY }}-${{ hashFiles(format('{0}/{1}', env.REPO_NAME, env.PREPARE_PATH)) }}
+          restore-keys: ${{ runner.OS }}-irisgram-libs-${{ env.MACOS_TOOLCHAIN_KEY }}-
 
       - name: Free up some disk space.
         run: bash "$REPO_NAME/Telegram/build/prune_libraries.sh" Libraries local -name '*.a' -o -name '*.h' -o -name '*.hpp' -o -name '*.inc' -o -name '*.cmake' -o -name '*.pc' -o -path '*/include/*' -o -path '*/objects-*' -o -path '*/cache_keys/*' -o -path '*/patches/*' -o -perm +111
@@ -172,61 +279,37 @@ jobs:
         run: |
           cd $REPO_NAME/Telegram
 
-          DEFINE=""
-          if [ -n "${{ matrix.defines }}" ]; then
-            DEFINE="-D ${{ matrix.defines }}=ON"
-            echo "Define from matrix: $DEFINE"
-            echo "ARTIFACT_NAME=IrisGram ${{ matrix.defines }}" >> $GITHUB_ENV
-          else
-            echo "ARTIFACT_NAME=IrisGram" >> $GITHUB_ENV
-          fi
-
           # Keep the app's deployment target in step with the dependencies
           # above; a newer runner SDK must not silently raise one of them.
-          TOOLCHAIN_STATE="../../Libraries/macos_toolchain.json"
-          DEPLOYMENT_TARGET=$(python3 -c "import json, os; p = '$TOOLCHAIN_STATE'; print(json.load(open(p))['deployment_target'] if os.path.isfile(p) else '')")
+          DEPLOYMENT_TARGET=$(python3 -c "import json, os; p = '../../Libraries/macos_toolchain.json'; print(json.load(open(p))['deployment_target'] if os.path.isfile(p) else '')")
           echo "Deployment target: ${DEPLOYMENT_TARGET:-SDK default}"
           DEPLOY_FLAG=""
           if [ -n "$DEPLOYMENT_TARGET" ]; then
             DEPLOY_FLAG="-D CMAKE_OSX_DEPLOYMENT_TARGET=$DEPLOYMENT_TARGET"
           fi
 
-          # Debug builds otherwise compile only the runner's own architecture.
           ./configure.sh \
-          -D CMAKE_CONFIGURATION_TYPES=${{ env.BUILD_CONFIG }} \
+          -D CMAKE_CONFIGURATION_TYPES=${{ inputs.configuration || 'Debug' }} \
           -D CMAKE_COMPILE_WARNING_AS_ERROR=OFF \
           -D CMAKE_XCODE_ATTRIBUTE_CODE_SIGNING_ALLOWED=NO \
           -D CMAKE_XCODE_ATTRIBUTE_ONLY_ACTIVE_ARCH=NO \
-          -D CMAKE_OSX_ARCHITECTURES="x86_64;arm64" \
+          -D CMAKE_OSX_ARCHITECTURES=${{ matrix.arch }} \
+          -D DESKTOP_APP_MAC_ARCH=${{ matrix.arch }} \
           -D IRISGRAM_RELEASE_BUNDLE_ID=ON \
           -D CMAKE_EXPORT_COMPILE_COMMANDS=ON \
           -D DESKTOP_APP_DISABLE_AUTOUPDATE=OFF \
           -D DESKTOP_APP_DISABLE_CRASH_REPORTS=ON \
           -D TDESKTOP_API_ID=$TDESKTOP_API_ID \
           -D TDESKTOP_API_HASH=$TDESKTOP_API_HASH \
-          $DEPLOY_FLAG \
-          $DEFINE
+          $DEPLOY_FLAG
 
-          DB=$(find ../out -name compile_commands.json | head -1)
-          if [ -n "$DB" ]; then
-            echo "syntax-checking AyuGram sources against $DB"
-            python3 ../scripts/syntax-check-ayu.py "$DB" || echo "::warning::AyuGram syntax check reported problems"
-          fi
-
-          cmake --build ../out --config $BUILD_CONFIG --parallel
-
-      - name: Move artifact.
-        if: env.UPLOAD_ARTIFACT == 'true'
-        run: |
-          cd $REPO_NAME/out/$BUILD_CONFIG
-          mkdir artifact
-          mv IrisGram.app artifact/ 2>/dev/null || mv Telegram.app artifact/
-          mv Updater artifact/ 2>/dev/null || true
+          cmake --build ../out --config ${{ inputs.configuration || 'Debug' }} --parallel
 
       - name: Strip debug symbols.
         if: env.UPLOAD_ARTIFACT == 'true'
         run: |
-          APP=$(ls -d $REPO_NAME/out/$BUILD_CONFIG/artifact/*.app | head -1)
+          cd $REPO_NAME/out/${{ inputs.configuration || 'Debug' }}
+          APP=$(ls -d *.app | head -1)
           # Debug binaries are ~4.5GB, which overflows the 32-bit offsets of
           # the FAT_MAGIC header (Malformed Mach-o file) and is too large to
           # download. Stripping local symbols and re-signing ad hoc leaves a
@@ -235,14 +318,130 @@ jobs:
           codesign --force --deep --sign - "$APP"
           du -sh "$APP"
 
-      - name: Verify universal binary.
+      # A tar, because upload-artifact resolves symlinks and drops the
+      # executable bit, and an .app bundle survives neither.
+      - name: Pack the half for transport.
         if: env.UPLOAD_ARTIFACT == 'true'
         run: |
-          APP=$(ls -d $REPO_NAME/out/$BUILD_CONFIG/artifact/*.app | head -1)
-          BIN="$APP/Contents/MacOS/$(basename "$APP" .app)"
+          cd $REPO_NAME/out/${{ inputs.configuration || 'Debug' }}
+          if [ ! -e IrisGram.app ] && [ ! -e Telegram.app ]; then
+            echo "::error::No app bundle found after the build."
+            exit 1
+          fi
+          # Packer travels with the half: it is built here, and the update
+          # packages are produced from the assembled app.
+          if [ ! -e Packer ]; then
+            echo "::error::Packer was not built."
+            exit 1
+          fi
+          cp ../../../MACOS_TOOLCHAIN.txt macos-toolchain.txt
+          mkdir -p transport
+          if [ -e IrisGram.app ]; then
+            tar -cf transport/mac-${{ matrix.arch }}.tar IrisGram.app Updater Packer macos-toolchain.txt
+          else
+            tar -cf transport/mac-${{ matrix.arch }}.tar Telegram.app Updater Packer macos-toolchain.txt
+          fi
+
+      - uses: actions/upload-artifact@v4
+        name: Upload the half.
+        with:
+          name: IrisGram-mac-build-${{ matrix.arch }}
+          path: ${{ env.REPO_NAME }}/out/${{ inputs.configuration || 'Debug' }}/transport/mac-${{ matrix.arch }}.tar
+          retention-days: 1
+
+  macos:
+    name: MacOS universal
+    needs: macos-build
+    runs-on: macos-15
+
+    steps:
+      - name: Get repository name.
+        run: echo "REPO_NAME=${GITHUB_REPOSITORY##*/}" >> $GITHUB_ENV
+
+      - name: Download the x86_64 half.
+        uses: actions/download-artifact@v4
+        with:
+          name: IrisGram-mac-build-x86_64
+          path: ${{ env.REPO_NAME }}/out/${{ inputs.configuration || 'Debug' }}/transport
+
+      - name: Download the arm64 half.
+        uses: actions/download-artifact@v4
+        with:
+          name: IrisGram-mac-build-arm64
+          path: ${{ env.REPO_NAME }}/out/${{ inputs.configuration || 'Debug' }}/transport
+
+      - name: Assemble the universal app.
+        run: |
+          # The mirror image of build.sh, which lipo -thins one universal
+          # bundle: here two thin bundles are lipo -created into it.
+          cd $REPO_NAME/out/${{ inputs.configuration || 'Debug' }}
+          for ARCH in x86_64 arm64; do
+            rm -rf unpack.$ARCH IrisGram.$ARCH.app
+            mkdir unpack.$ARCH
+            tar -xf transport/mac-$ARCH.tar -C unpack.$ARCH
+            if [ -d unpack.$ARCH/IrisGram.app ]; then
+              mv unpack.$ARCH/IrisGram.app IrisGram.$ARCH.app
+            else
+              mv unpack.$ARCH/Telegram.app IrisGram.$ARCH.app
+            fi
+          done
+          if ! cmp -s unpack.arm64/macos-toolchain.txt unpack.x86_64/macos-toolchain.txt; then
+            echo "::error::The architecture builds used different Xcode/SDK versions or deployment targets."
+            exit 1
+          fi
+
+          # Packer runs here, so do not bet on the runner architecture.
+          lipo -create unpack.arm64/Packer unpack.x86_64/Packer -output Packer
+          chmod +x Packer
+
+          # The standalone Updater is shipped next to the app as well.
+          lipo -create unpack.arm64/Updater unpack.x86_64/Updater -output Updater
+
+          # Use the arm64 bundle as the template and include Intel-only
+          # Swift runtimes below for older macOS versions.
+          BINARIES="MacOS/IrisGram Frameworks/Updater"
+          rm -rf IrisGram.app
+          cp -R IrisGram.arm64.app IrisGram.app
+          for BINARY in $BINARIES; do
+            if [ ! -f "IrisGram.x86_64.app/Contents/$BINARY" ]; then
+              continue
+            fi
+            lipo -create IrisGram.arm64.app/Contents/$BINARY \
+              IrisGram.x86_64.app/Contents/$BINARY \
+              -output IrisGram.app/Contents/$BINARY
+          done
+          for FILE in IrisGram.x86_64.app/Contents/Frameworks/libswift*.dylib; do
+            [ -f "$FILE" ] || continue
+            DESTINATION="IrisGram.app/Contents/Frameworks/${FILE##*/}"
+            if [ -f "$DESTINATION" ]; then
+              if ! cmp -s "$FILE" "$DESTINATION"; then
+                echo "::error::Swift runtime differs between architecture builds: ${FILE##*/}"
+                exit 1
+              fi
+            else
+              cp -p "$FILE" "$DESTINATION"
+            fi
+          done
+
+          # A new Mach-O outside that list would silently stay arm64-only
+          # and break every Intel Mac. lipo errors out on the rest.
+          while IFS= read -r -d '' FILE; do
+            INFO=$(lipo -info "$FILE" 2>/dev/null) || continue
+            case "$INFO" in
+              *x86_64*) ;;
+              *)
+                echo "::error::$FILE is not universal, add it to BINARIES."
+                exit 1
+                ;;
+            esac
+          done < <(find IrisGram.app -type f -perm +111 -print0)
+
+      - name: Verify universal binary.
+        run: |
+          cd $REPO_NAME/out/${{ inputs.configuration || 'Debug' }}
+          BIN="IrisGram.app/Contents/MacOS/IrisGram"
           ARCHS=$(lipo -archs "$BIN")
           echo "Architectures: $ARCHS"
-          echo "Minimum system version: $(plutil -extract LSMinimumSystemVersion raw "$APP/Contents/Info.plist" 2>/dev/null || echo unknown)"
           echo "$ARCHS" | grep -qw x86_64 || { echo "::error::x86_64 slice is missing"; exit 1; }
           echo "$ARCHS" | grep -qw arm64 || { echo "::error::arm64 slice is missing"; exit 1; }
           # Per-slice floors: arm64 uses LC_BUILD_VERSION (11.0 platform floor),
@@ -262,7 +461,7 @@ jobs:
             echo "::error::IRISGRAM_UPDATE_KEY secret is missing."
             exit 1
           fi
-          OUT="$PWD/$REPO_NAME/out/$BUILD_CONFIG"
+          OUT="$PWD/$REPO_NAME/out/${{ inputs.configuration || 'Debug' }}"
           mkdir -p "$RUNNER_TEMP/pack"
           cd "$RUNNER_TEMP/pack"
           KEY="$RUNNER_TEMP/irisgram-update-key.pem"
@@ -271,10 +470,19 @@ jobs:
           REPO="$OUT/../.."
           VERSION=$(awk '/^AppVersion[[:space:]]/{print $2}' "$REPO/Telegram/build/version")
           for ARCH in arm64 x86_64; do
-            "$OUT/Packer" -path "$OUT/artifact/IrisGram.app" -version "$VERSION" -channel stable \
+            # The thinned bundle is packed under the canonical app name,
+            # so the file paths inside the update match the install.
+            rm -rf update_pack
+            mkdir update_pack
+            cp -R "$OUT/IrisGram.$ARCH.app" update_pack/IrisGram.app
+            cp "$OUT/Packer" update_pack/
+            cd update_pack
+            ./Packer -path IrisGram.app -version "$VERSION" -channel stable \
               -keys-loc "$REPO/Telegram/Resources/update" \
               -arch "$ARCH" -target mac \
               -local-key "$KEY" -local-key-id is-2026a
+            cd ..
+            rm -rf update_pack
           done
           rm -f "$KEY"
 
@@ -285,12 +493,18 @@ jobs:
           name: IrisGram-mac-update
           path: ${{ runner.temp }}/pack/td-update-*
           compression-level: 0
-          retention-days: 7
+          retention-days: 30
+
+      - name: Move artifact.
+        run: |
+          cd $REPO_NAME/out/${{ inputs.configuration || 'Debug' }}
+          mkdir -p artifact
+          mv IrisGram.app artifact/
+          mv Updater artifact/ 2>/dev/null || true
 
       - name: Upload artifact.
-        if: env.UPLOAD_ARTIFACT == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ env.ARTIFACT_NAME }}
-          path: ${{ env.REPO_NAME }}/out/${{ env.BUILD_CONFIG }}/artifact/
-          retention-days: 7
+          name: IrisGram
+          path: ${{ env.REPO_NAME }}/out/${{ inputs.configuration || 'Debug' }}/artifact/
+          retention-days: 30
