@@ -12,8 +12,8 @@
 
 namespace {
 
-constexpr auto kPrimaryUrl = "https://update.ayugram.one/rc/current/desktop2";
-constexpr auto kExteraUrl = "https://api.exteragram.app/api/v1/profiles/compact";
+constexpr auto kPrimaryUrl = "https://cdn.jsdelivr.net/gh/AperturePrism/IrisGramResources@main/rc/desktop2.json";
+constexpr auto kFallbackUrl = "https://raw.githubusercontent.com/AperturePrism/IrisGramResources/main/rc/desktop2.json";
 constexpr auto kFetchTimeout = 15 * 1000;
 
 }
@@ -51,7 +51,7 @@ void RCManager::sendRequest() {
 		return;
 	}
 
-	const auto url = QString::fromLatin1(_useExteraFallback ? kExteraUrl : kPrimaryUrl);
+	const auto url = QString::fromLatin1(_useFallback ? kFallbackUrl : kPrimaryUrl);
 	LOG(("RCManager: requesting map"));
 
 	clearSentRequest();
@@ -74,12 +74,12 @@ void RCManager::sendRequest() {
 			});
 }
 
-bool RCManager::tryRetryWithExteraFallback() {
-	if (_retryAttempted || _useExteraFallback) {
+bool RCManager::tryRetryWithFallback() {
+	if (_retryAttempted || _useFallback) {
 		return false;
 	}
-	LOG(("RCManager: switching to extera fallback endpoint"));
-	_useExteraFallback = true;
+	LOG(("RCManager: switching to the fallback endpoint"));
+	_useFallback = true;
 	_retryAttempted = true;
 	sendRequest();
 	return true;
@@ -215,8 +215,8 @@ bool RCManager::applyResponse(const QByteArray &response) {
 
 void RCManager::gotFailure(QNetworkReply::NetworkError e) {
 	LOG(("RCManager: Error %1").arg(e));
-	if (tryRetryWithExteraFallback()) {
-		LOG(("RCManager: retrying request with extera fallback endpoint"));
+	if (tryRetryWithFallback()) {
+		LOG(("RCManager: retrying request with the fallback endpoint"));
 		return;
 	}
 	LOG(("RCManager: no retry left for failed request"));
