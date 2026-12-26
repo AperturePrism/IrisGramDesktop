@@ -38,8 +38,14 @@ jobs:
           # workflow runs on the tag itself, and its artifacts are the ones
           # that belong to this release.
           if [ -z "$RUN_ID" ]; then
-            RUN_ID=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?event=push&per_page=100" \
-              --jq ".workflow_runs[] | select(.head_branch == \"$TAG\") | .id" | head -n1)
+            for CANDIDATE in $(gh api "repos/$GITHUB_REPOSITORY/actions/runs?event=push&per_page=100" \
+              --jq ".workflow_runs[] | select(.head_branch == \"$TAG\") | .id"); do
+              if gh api "repos/$GITHUB_REPOSITORY/actions/runs/$CANDIDATE/artifacts?per_page=100" \
+                --jq '.artifacts[] | select(.name == "IrisGram") | .id' | grep -q .; then
+                RUN_ID="$CANDIDATE"
+                break
+              fi
+            done
           fi
           if [ -z "$RUN_ID" ] || [ "$RUN_ID" = "null" ]; then
             echo "::error::No run found for $TAG. Pass the run id explicitly."
