@@ -79,6 +79,11 @@ runner 用 **`macos-15`**（arm64 镜像）。较新的 Xcode 里 clang 不再�
   （Apple Silicon 平台本身的起点，链接器不会更低）。`Info.plist` 的 `LSMinimumSystemVersion` 取
   10.13，由系统按切片各自的最低版本决定能否启动。
 - 依赖库走 `actions/cache`，key 带工具链指纹与 `prepare.py` 哈希，命中后跳过几十分钟的编译。
+  两个架构 job 必须用**同一个镜像**：工具链指纹进了缓存 key，Intel 与 arm64 镜像的 Xcode/SDK 不同，
+  key 就对不上，job 会恢复到空的依赖树。
+- macOS 托管 runner 的 arm64 数量有限，同时排太多 job 会拿不到 runner（job 显示 `cancelled`，
+  注解是 "The job was not acquired by Runner of type hosted"）。所以测试放在 Windows 上跑，
+  macOS 每个 run 最多同时占两个 runner。
 - `cancel-in-progress: true` —— 新 push 会取消旧的 run；依赖缓存在 `libraries` job 里已经写好，
   被取消的 run 不会浪费已经编好的依赖。
 - 产物名 `IrisGram`，上传为 artifact，保留 30 天。

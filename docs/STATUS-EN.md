@@ -91,7 +91,14 @@ build) has three jobs:
   Silicon (the platform's own starting point, which the linker never goes below).
   `LSMinimumSystemVersion` in `Info.plist` carries 10.13; the system decides launchability per slice.
 - Dependencies are cached with `actions/cache`, keyed on the toolchain fingerprint and the hash
-  of `prepare.py`. Once the cache is warm, the dependency stage is skipped.
+  of `prepare.py`. Once the cache is warm, the dependency stage is skipped. Both architecture
+  jobs have to build on the **same image**: the fingerprint is part of the key, and the Intel
+  and arm64 images carry different Xcode and SDK versions, so the key would not match and the
+  job would restore nothing.
+- The hosted macOS arm64 pool is small: too many jobs at once and they do not get a runner at
+  all (the job ends as `cancelled`, annotated "The job was not acquired by Runner of type
+  hosted"). That is why the tests run on Windows, and why a macOS run takes at most two runners
+  at a time.
 - `cancel-in-progress: true` — a new push supersedes the running one; the dependency cache is
   written by the `libraries` job before the build starts, so a cancelled run does not waste the
   dependencies it already compiled.
