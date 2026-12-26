@@ -312,10 +312,10 @@ jobs:
           APP=$(ls -d *.app | head -1)
           # Debug binaries are ~4.5GB, which overflows the 32-bit offsets of
           # the FAT_MAGIC header (Malformed Mach-o file) and is too large to
-          # download. Stripping local symbols and re-signing ad hoc leaves a
-          # working ~1.2GB app.
+          # download. Stripping local symbols leaves a working ~1.2GB app.
+          # The bundle is signed after the two halves are merged, because
+          # lipo rewrites the binaries and would invalidate the signature.
           strip -x "$APP/Contents/MacOS/$(basename "$APP" .app)"
-          codesign --force --deep --sign - "$APP"
           du -sh "$APP"
 
       # A tar, because upload-artifact resolves symlinks and drops the
@@ -357,6 +357,14 @@ jobs:
     steps:
       - name: Get repository name.
         run: echo "REPO_NAME=${GITHUB_REPOSITORY##*/}" >> $GITHUB_ENV
+
+      # The update keys, the version file and the signing script are all
+      # read from the tree, so it is needed here as well.
+      - name: Clone.
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          path: ${{ env.REPO_NAME }}
 
       - name: Download the x86_64 half.
         uses: actions/download-artifact@v4
@@ -435,6 +443,25 @@ jobs:
                 ;;
             esac
           done < <(find IrisGram.app -type f -perm +111 -print0)
+
+      # lipo rewrote the binaries, so the bundle is signed here. A real
+      # identity is used when the release secret is present; otherwise the
+      # bundle is signed ad hoc, which is enough to run it locally.
+      - name: Sign the app.
+        env:
+          MACOS_SIGN_IDENTITY: ${{ secrets.MACOS_SIGN_IDENTITY }}
+        run: |
+          cd $REPO_NAME/out/${{ inputs.configuration || 'Debug' }}
+          if [ -n "$MACOS_SIGN_IDENTITY" ]; then
+            python3 "$REPO_NAME/Telegram/build/sign_mac.py" --timestamp --runtime \
+              --identity "$MACOS_SIGN_IDENTITY" \
+              --entitlements "$REPO_NAME/Telegram/Telegram/Telegram.entitlements" \
+              IrisGram.app
+          else
+            echo "::warning::MACOS_SIGN_IDENTITY is not set, signing ad hoc."
+            codesign --force --deep --sign - IrisGram.app
+          fi
+          codesign --verify --deep --strict IrisGram.app
 
       - name: Verify universal binary.
         run: |
