@@ -509,6 +509,8 @@ jobs:
               -arch "$ARCH" -target mac \
               -local-key "$KEY" -local-key-id is-2026a
             cd ..
+            # Packer writes the package into the working directory.
+            mv update_pack/td-update-* ./
             rm -rf update_pack
           done
           rm -f "$KEY"
