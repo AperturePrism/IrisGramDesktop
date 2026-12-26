@@ -179,11 +179,13 @@ jobs:
   macos-build:
     name: MacOS ${{ matrix.arch }}
     needs: libraries
-    # Homebrew stopped publishing Intel bottles in September 2026, so every
-    # `brew install` on macos-15-intel rebuilds its dependency chain from
-    # source and blows past the step timeout. The arm64 image is used instead.
-    # Its default Xcode is 16.4, the same as the Intel image, so the SDK
-    # workarounds in the tree still apply.
+    # Both architectures build on the same image, so the toolchain
+    # fingerprint, and with it the dependencies cache, is the same for the
+    # two of them. Homebrew stopped publishing Intel bottles in September
+    # 2026, so every `brew install` on macos-15-intel rebuilds its dependency
+    # chain from source and blows past the step timeout; the arm64 image is
+    # used instead. Its default Xcode is 16.4, the same as the Intel image,
+    # so the SDK workarounds in the tree still apply.
     runs-on: macos-15
 
     strategy:
