@@ -225,7 +225,8 @@ jobs:
 
           rem MSVC_MP_COUNT=1 drops /MP: one cl.exe at a time, so the
           rem heaviest translation units get the runner's whole memory.
-          cmake --build ..\out --config ${{ inputs.configuration || 'Debug' }} --parallel 2
+          rem Four of them is what the runner's four cores are for.
+          cmake --build ..\out --config ${{ inputs.configuration || 'Debug' }} --parallel 4
 
       - name: Pack update.
         if: inputs.release
