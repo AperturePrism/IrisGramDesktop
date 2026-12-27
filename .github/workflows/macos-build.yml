@@ -62,11 +62,29 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  libraries:
-    name: MacOS libraries
+
+  macos-build:
+    name: MacOS ${{ matrix.arch }}
+    # One runner does the whole job: the hosted macOS arm64 pool is small
+    # enough that a second job often finds no runner at all, and a daily
+    # build needs the dependencies and the app on one machine anyway.
     runs-on: macos-15
 
+    strategy:
+      fail-fast: false
+      # The legs of a release take one runner at a time. The first one
+      # prepares the dependencies and writes the cache, the second one
+      # restores it and finds nothing left to prepare.
+      max-parallel: 1
+      matrix:
+        # A daily build compiles the runner's own architecture only. A
+        # release builds both, because that is what the update packages
+        # and the universal app need.
+        arch: ${{ fromJSON(inputs.release && '["x86_64", "arm64"]' || '["arm64"]') }}
+
     env:
+      UPLOAD_ARTIFACT: "true"
+      ONLY_CACHE: "false"
       PREPARE_PATH: "Telegram/build/prepare/prepare.py"
 
     steps:
@@ -176,107 +194,6 @@ jobs:
             ThirdParty
           key: ${{ steps.cache-libs.outputs.cache-primary-key }}
 
-  macos-build:
-    name: MacOS ${{ matrix.arch }}
-    needs: libraries
-    # Both architectures build on the same image, so the toolchain
-    # fingerprint, and with it the dependencies cache, is the same for the
-    # two of them. Homebrew stopped publishing Intel bottles in September
-    # 2026, so every `brew install` on macos-15-intel rebuilds its dependency
-    # chain from source and blows past the step timeout; the arm64 image is
-    # used instead. Its default Xcode is 16.4, the same as the Intel image,
-    # so the SDK workarounds in the tree still apply.
-    runs-on: macos-15
-
-    strategy:
-      fail-fast: false
-      matrix:
-        # A daily build compiles the runner's own architecture only: the
-        # hosted macOS arm64 pool is small enough that two jobs at once
-        # leave one of them without a runner. A release builds both
-        # architectures, because that is what the update packages need.
-        arch: ${{ fromJSON(inputs.release && '["x86_64", "arm64"]' || '["arm64"]') }}
-
-    env:
-      UPLOAD_ARTIFACT: "true"
-      ONLY_CACHE: "false"
-      PREPARE_PATH: "Telegram/build/prepare/prepare.py"
-
-    steps:
-      - name: Get repository name.
-        run: echo "REPO_NAME=${GITHUB_REPOSITORY##*/}" >> $GITHUB_ENV
-
-      - name: Clone.
-        uses: actions/checkout@v4
-        with:
-          submodules: recursive
-          path: ${{ env.REPO_NAME }}
-
-      - name: First set up.
-        timeout-minutes: 20
-        env:
-          HOMEBREW_NO_AUTO_UPDATE: "1"
-          HOMEBREW_NO_INSTALL_CLEANUP: "1"
-        run: |
-          sudo chown -R `whoami`:admin /usr/local/share
-
-          missing=()
-          for tool in automake meson nasm ninja pkg-config; do
-            command -v "$tool" >/dev/null || missing+=("$tool")
-          done
-          command -v glibtool >/dev/null || missing+=(libtool)
-          if [ ${#missing[@]} -gt 0 ]; then
-            echo "installing: ${missing[*]}"
-            brew install "${missing[@]}"
-          else
-            echo "all build tools already present"
-          fi
-
-          if command -v glibtool >/dev/null; then
-            echo "LIBTOOL=$(command -v glibtool)" >> "$GITHUB_ENV"
-            echo "ACLOCAL_PATH=$(brew --prefix)/share/aclocal" >> "$GITHUB_ENV"
-          fi
-
-          sudo mdutil -a -i off || echo "mdutil failed, continuing"
-
-          sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
-
-          for prefix in /opt/homebrew /usr/local; do
-            if [ -f "$prefix/share/cmake/Modules/Compiler/GNU.cmake" ]; then
-              sudo sed -i '' '/CMAKE_${lang}_FLAGS_DEBUG_INIT/s/ -g//' "$prefix/share/cmake/Modules/Compiler/GNU.cmake"
-            fi
-          done
-
-      - name: Record macOS toolchain.
-        run: |
-          SDKROOT=$(xcrun --sdk macosx --show-sdk-path)
-          MACOSX_DEPLOYMENT_TARGET=$(/usr/libexec/PlistBuddy -c 'Print :SupportedTargets:macosx:MinimumDeploymentTarget' "$SDKROOT/SDKSettings.plist")
-          {
-            echo "SDKROOT=$SDKROOT"
-            echo "MACOSX_DEPLOYMENT_TARGET=$MACOSX_DEPLOYMENT_TARGET"
-          } >> "$GITHUB_ENV"
-          {
-            xcodebuild -version
-            xcrun clang --version
-            xcrun swiftc --version
-            plutil -convert xml1 -o - "$SDKROOT/SDKSettings.plist"
-            echo "MACOSX_DEPLOYMENT_TARGET=$MACOSX_DEPLOYMENT_TARGET"
-          } > MACOS_TOOLCHAIN.txt
-          echo "MACOS_TOOLCHAIN_KEY=$(shasum -a 256 MACOS_TOOLCHAIN.txt | awk '{ print $1 }')" >> "$GITHUB_ENV"
-
-      - name: Restore libraries cache.
-        id: cache-libs
-        uses: actions/cache/restore@v4
-        with:
-          path: |
-            Libraries
-            ThirdParty
-          key: ${{ runner.OS }}-irisgram-libs-${{ env.MACOS_TOOLCHAIN_KEY }}-${{ hashFiles(format('{0}/{1}', env.REPO_NAME, env.PREPARE_PATH)) }}
-          restore-keys: ${{ runner.OS }}-irisgram-libs-${{ env.MACOS_TOOLCHAIN_KEY }}-
-
-      - name: Free up some disk space.
-        run: bash "$REPO_NAME/Telegram/build/prune_libraries.sh" Libraries local -name '*.a' -o -name '*.h' -o -name '*.hpp' -o -name '*.inc' -o -name '*.cmake' -o -name '*.pc' -o -path '*/include/*' -o -path '*/objects-*' -o -path '*/cache_keys/*' -o -path '*/patches/*' -o -name 'macos_toolchain.json' -o -perm +111
-
       - name: IrisGram build.
         if: env.ONLY_CACHE == 'false'
         env:
@@ -319,8 +236,8 @@ jobs:
           # Debug binaries are ~4.5GB, which overflows the 32-bit offsets of
           # the FAT_MAGIC header (Malformed Mach-o file) and is too large to
           # download. Stripping local symbols leaves a working ~1.2GB app.
-          # The bundle is signed after the two halves are merged, because
-          # lipo rewrites the binaries and would invalidate the signature.
+          # The bundle is signed after the halves are merged, because lipo
+          # rewrites the binaries and would invalidate the signature.
           strip -x "$APP/Contents/MacOS/$(basename "$APP" .app)"
           du -sh "$APP"
 
