@@ -95,6 +95,8 @@ runner 用 **`macos-15`**（arm64 镜像）。较新的 Xcode 里 clang 不再�
   `IrisGram-mac-update` artifact（`td-update-mac-*`）。
 
 Windows 使用 `.github/workflows/windows-build.yml`：`windows-latest` + MSVC 14.44（保留 Windows 7 基线），
+关掉 `/MP`（一个 cl.exe 一次只编一个文件，最重的编译单元能独占内存），并行度给到 4 —— runner 有四个核，
+之前只给 2 时上一次 Windows 构建跑了 5 个半小时。
 同样缓存 ThirdParty 与 Libraries（同样先裁剪再写缓存），`workflow_dispatch` 同样支持 `release=true`
 （生成 `IrisGram-Windows-update`）。
 `Check Windows 7 imports` 现在是**真门禁**：检查脚本与 Win7 导出表都取自 `prepare.py` 已经 clone 的

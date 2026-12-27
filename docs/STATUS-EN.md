@@ -112,7 +112,10 @@ So the **daily artifact is arm64** (quick, one runner) while **the released pack
   uploads the `IrisGram-mac-update` artifact (`td-update-mac-*`).
 
 Windows uses `.github/workflows/windows-build.yml`: `windows-latest` with MSVC 14.44 (Windows 7
-baseline retained), caching ThirdParty and Libraries the same way (pruned before caching);
+baseline retained), `/MP` off (one cl.exe compiles one file, so the heaviest translation units get
+the memory to themselves) and four of them at once, which is what the runner's four cores are for:
+with two of them the last Windows run took five and a half hours. It caches ThirdParty and
+Libraries the same way (pruned before caching);
 `workflow_dispatch` also supports `release=true` (producing `IrisGram-Windows-update`).
 `Check Windows 7 imports` is now a **real gate**: both the checker and the Win7 export table
 come from the `qt6_windows7` clone that `prepare.py` already made at the pinned revision, so
