@@ -68,11 +68,18 @@ build) has three jobs:
   debug-only dependency tree leaves it with nothing to link. The tree is **pruned before it is
   cached**, not after — the previous order kept every source file in the cache, which is what
   pushed the repository past its cache limit.
-- **`macos-build`** compiles the runner's own architecture (**arm64**) for a daily push: the hosted
-  macOS arm64 pool is small enough that two jobs at once leave one of them without a runner. A
-  release compiles both architectures in parallel, each building only its own architecture, and
-  each half is tarred for transport (`upload-artifact` resolves symlinks and drops the executable
-  bit, which an `.app` bundle does not survive).
+- **`macos-build`** does the whole job in one runner: prepare the dependencies, compile, upload.
+  The hosted macOS arm64 pool is small: with two jobs at once one of them does not get a runner at
+  all ("The job was not acquired by Runner of type hosted"), so a daily push uses **one** runner and
+  compiles the runner's own architecture (**arm64**). `prepare.py` is no longer called with
+  `skip-release`: a Release app links against the release variants of the dependencies, and a
+  debug-only tree leaves it with nothing to link. The dependency tree is **pruned before it is
+  cached** (the previous order kept every source file, which is what pushed the repository past its
+  cache limit).
+- A release runs that job twice (x86_64, arm64) with `max-parallel: 1`, so the two legs take the
+  runner one after the other: the first one prepares the dependencies and writes the cache, the
+  second one finds them cached. Each half is tarred for transport (`upload-artifact` resolves
+  symlinks and drops the executable bit, which an `.app` bundle does not survive).
 - **`macos`** runs for a release only: it merges the two halves with `lipo -create`, walks every
   executable in the bundle to confirm it really carries an `x86_64` slice (a new Mach-O left out
   would stay arm64-only and break every Intel Mac), and then runs `Packer` per architecture.
