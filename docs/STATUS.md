@@ -56,12 +56,15 @@ AperturePrism 团队的 Telegram 桌面客户端，基于 AyuGram，已同步官
 
 `.github/workflows/macos-build.yml`（基于官方 `canary.yml` 的分架构改造）分三个 job：
 
-- **`libraries`** —— 只准备依赖。`prepare.py` **不再传 `skip-release`**：Release 配置的应用要链接
-  依赖的 release 变体，只编 debug 的依赖树会让 Release 根本链不上。依赖树**先裁剪再写缓存**
-  （此前顺序相反，缓存里留着全部源码，这是仓库缓存超限的主因）。
-- **`macos-build`** —— 日常 push 只编 **arm64**（runner 自己的架构）：GitHub 托管的 macOS arm64
-  runner 数量有限，两个 job 同时排会有一个拿不到 runner 而被取消。发版时两个架构**并行**编译，
-  各自只编自己的架构，产物打成 tar 上传（`upload-artifact` 会解符号链接、丢执行位，`.app` 活不过它）。
+- **`macos-build`** —— 一个 job 干完：准备依赖 → 编译 → 上传。GitHub 托管的 macOS arm64 runner
+  很少，同时排两个 job 会有一个拿不到 runner 而被取消（"The job was not acquired by Runner of
+  type hosted"），所以日常 push 只用**一台** runner，只编 **arm64**（runner 自己的架构）。
+  `prepare.py` **不再传 `skip-release`**：Release 配置的应用要链接依赖的 release 变体，
+  只编 debug 的依赖树会让 Release 根本链不上。依赖树**先裁剪再写缓存**（此前顺序相反，
+  缓存里留着全部源码，这是仓库缓存超限的主因）。
+- 发版时这个 job 跑两遍（x86_64、arm64），`max-parallel: 1` 让它们**一台接一台**用 runner：
+  第一遍准备依赖并写缓存，第二遍直接命中缓存。各架构的产物打成 tar 上传
+  （`upload-artifact` 会解符号链接、丢执行位，`.app` 活不过它）。
 - **`macos`** —— 只在发版时跑：合并两个半成品，`lipo -create` 出通用二进制，再遍历 bundle 里所有
   可执行文件校验是否真的含 `x86_64` slice（漏进一个新 Mach-O 就会变成只跑 arm64，Intel Mac 全部打不开），
   随后用 `Packer` 按架构分别打包更新。
