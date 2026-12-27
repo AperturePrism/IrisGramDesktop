@@ -92,6 +92,8 @@ using OfferDeclinedFlag = MTPDmessageActionStarGiftPurchaseOfferDeclined::Flag;
 [[nodiscard]] MTPStarGift UniqueGiftFixture(BareId id, BareId giftId) {
 	return MTP_starGiftUnique(
 		MTP_flags(0),
+		MTPlong(),
+		MTPint(),
 		MTP_long(id),
 		MTP_long(giftId),
 		MTP_string("Unique Cap"),
@@ -1659,7 +1661,8 @@ template <typename Type, typename Value, typename Expected>
 					MTP_long(2500000000),
 					MTP_string("EQ-addr"),
 					MTP_string("tx-69"),
-					MTP_string("Thanks & bye"));
+					MTP_string("Thanks & bye"),
+					MTPstring());
 			},
 			.alternative = Alternative<ActionGramTransfer>(),
 			.json = R"("id": 69, "date": "2023-12-31T04:09:00",
