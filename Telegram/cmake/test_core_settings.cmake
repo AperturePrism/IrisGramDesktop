@@ -12,6 +12,8 @@ if (WIN32 AND NOT DESKTOP_APP_USE_PACKAGED)
     PUBLIC
         tdesktop::td_mtproto
         tdesktop::td_ui
+        # window_themes_embedded.cpp reaches the webview header through message_shot.h.
+        desktop-app::lib_webview
         desktop-app::lib_webrtc
         ${libs_loc}/dav1d/builddir-$<IF:$<CONFIG:Debug>,debug,release>/src/libdav1d.a
     )

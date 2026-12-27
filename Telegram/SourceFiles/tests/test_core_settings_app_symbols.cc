@@ -105,3 +105,17 @@ rpl::producer<> on_main_update_requests() {
 }
 
 } // namespace crl
+
+namespace AyuFeatures::MessageShot {
+
+bool isChoosingTheme() {
+	Unexpected("AyuFeatures::MessageShot::isChoosingTheme"
+		" in test_core_settings.");
+}
+
+std::optional<QColor> getSelectedColorFromDefault() {
+	Unexpected("AyuFeatures::MessageShot::getSelectedColorFromDefault"
+		" in test_core_settings.");
+}
+
+} // namespace AyuFeatures::MessageShot
