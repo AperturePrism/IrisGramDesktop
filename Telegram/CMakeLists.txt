@@ -3507,6 +3507,12 @@ if (MSVC)
             /DELAYLOAD:winhttp.dll
         )
     endif()
+    # Rust backtraces name dbghelp.dll and DNS lookups dnsapi.dll, neither at startup.
+    target_link_options(Telegram
+    PRIVATE
+        /DELAYLOAD:dbghelp.dll
+        /DELAYLOAD:dnsapi.dll
+    )
     if (NOT build_winarm)
         target_link_options(Telegram PRIVATE
             /DELAYLOAD:API-MS-Win-EventLog-Legacy-l1-1-0.dll
