@@ -14,6 +14,10 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 #include <crl/crl_on_main.h>
 
+// AyuGram includes
+#include "ayu/ayu_settings.h"
+
+
 // WHY: the linked settings code references these app entries; tests never reach them.
 namespace Core {
 
@@ -119,3 +123,11 @@ std::optional<QColor> getSelectedColorFromDefault() {
 }
 
 } // namespace AyuFeatures::MessageShot
+
+AyuSettings &AyuSettings::getInstance() {
+	Unexpected("AyuSettings::getInstance in test_core_settings.");
+}
+
+void AyuSettings::load() {
+	// The settings test deserializes without an AyuGram settings file.
+}
