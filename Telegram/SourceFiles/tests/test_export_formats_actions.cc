@@ -2004,7 +2004,7 @@ QString CheckActionInventory(const Outputs &) {
 		ExpectNumber(
 			u"ServiceAction alternatives"_q,
 			qint64(std::variant_size_v<Content>),
-			63),
+			64),
 		ExpectNumber(
 			u"covered alternatives"_q,
 			int(alternatives.size()),
